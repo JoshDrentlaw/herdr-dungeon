@@ -1,0 +1,499 @@
+{
+  "id": "root",
+  "cloned_from": {
+    "name": "main",
+    "version": "0.1.21"
+  },
+  "options": {
+    "pane_gaps": {
+      "kind": "choice",
+      "label": "Pane gaps",
+      "description": "Space between split panes.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        },
+        {
+          "value": "8",
+          "label": "8"
+        },
+        {
+          "value": "12",
+          "label": "12"
+        }
+      ],
+      "set": {
+        "4": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 4,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 4,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          },
+          "panel": {
+            "background": "background",
+            "corners": {
+              "radii": [
+                11,
+                11,
+                11,
+                11
+              ],
+              "outside": "chrome"
+            },
+            "padding": 0
+          }
+        },
+        "8": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 8,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 8,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          },
+          "panel": {
+            "background": "background",
+            "corners": {
+              "radii": [
+                11,
+                11,
+                11,
+                11
+              ],
+              "outside": "chrome"
+            },
+            "padding": 0
+          }
+        },
+        "12": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 12,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 12,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          },
+          "panel": {
+            "background": "background",
+            "corners": {
+              "radii": [
+                11,
+                11,
+                11,
+                11
+              ],
+              "outside": "chrome"
+            },
+            "padding": 0
+          }
+        }
+      }
+    },
+    "sidebar_button": {
+      "kind": "choice",
+      "label": "Sidebar button",
+      "description": "What clicking the sidebar button does.",
+      "default": "rail",
+      "choices": [
+        {
+          "value": "rail",
+          "label": "Fold to rail"
+        },
+        {
+          "value": "hide",
+          "label": "Hide"
+        }
+      ]
+    },
+    "space_marks": {
+      "kind": "choice",
+      "label": "Space marks",
+      "description": "How spaces are marked in the sidebar.",
+      "default": "color",
+      "choices": [
+        {
+          "value": "color",
+          "label": "Color"
+        },
+        {
+          "value": "letter",
+          "label": "Letter"
+        }
+      ]
+    },
+    "helpers": {
+      "kind": "choice",
+      "label": "Helpers",
+      "description": "How an agent's helpers start in the agents list. Your own folds are kept.",
+      "default": "show",
+      "choices": [
+        {
+          "value": "show",
+          "label": "Show"
+        },
+        {
+          "value": "folded",
+          "label": "Folded"
+        }
+      ]
+    },
+    "label_size": {
+      "kind": "choice",
+      "label": "Label size",
+      "description": "Text size in the sidebar, tabs and pane headers. Pixel fonts draw small, so tune it to the font.",
+      "default": "130",
+      "choices": [
+        {
+          "value": "100",
+          "label": "100%"
+        },
+        {
+          "value": "115",
+          "label": "115%"
+        },
+        {
+          "value": "130",
+          "label": "130%"
+        },
+        {
+          "value": "145",
+          "label": "145%"
+        },
+        {
+          "value": "160",
+          "label": "160%"
+        }
+      ]
+    }
+  },
+  "title": "Dungeon",
+  "toast": "dungeon-toast",
+  "type": "row",
+  "children": [
+    {
+      "id": "sidebar",
+      "type": "column",
+      "children": [
+        {
+          "id": "sidebar-top",
+          "type": "block",
+          "content": {
+            "mod": "dungeon-side",
+            "props": {
+              "part": "top"
+            }
+          },
+          "size": {
+            "px": 46
+          },
+          "window_drag": true
+        },
+        {
+          "id": "treasury",
+          "type": "block",
+          "content": {
+            "mod": "dungeon-side",
+            "props": {
+              "part": "treasury"
+            }
+          },
+          "size": {
+            "px": 94
+          }
+        },
+        {
+          "id": "sidebar-lists",
+          "type": "column",
+          "children": [
+            {
+              "id": "spaces",
+              "type": "block",
+              "content": {
+                "mod": "dungeon-side",
+                "props": {
+                  "part": "spaces"
+                }
+              },
+              "size": {
+                "weight": 1
+              },
+              "min": 90
+            },
+            {
+              "id": "agents",
+              "type": "block",
+              "content": {
+                "mod": "dungeon-side",
+                "props": {
+                  "part": "agents"
+                }
+              },
+              "size": {
+                "weight": 1
+              },
+              "min": 90
+            }
+          ],
+          "divider": {
+            "width": 1,
+            "color": "border",
+            "hover": "accent",
+            "active": "accent"
+          }
+        },
+        {
+          "id": "sidebar-footer",
+          "type": "block",
+          "content": {
+            "mod": "dungeon-side",
+            "props": {
+              "part": "foot"
+            }
+          },
+          "size": {
+            "px": 32
+          }
+        }
+      ],
+      "size": {
+        "px": 268
+      },
+      "min": 44,
+      "max": 480,
+      "resizable": false,
+      "background": "#120d0ad8"
+    },
+    {
+      "id": "work",
+      "type": "column",
+      "children": [
+        {
+          "id": "tabs",
+          "type": "block",
+          "content": {
+            "mod": "dungeon-tabs"
+          },
+          "size": {
+            "px": 72
+          },
+          "window_drag": true,
+          "background": "#120d0a99"
+        },
+        {
+          "id": "work-body",
+          "type": "row",
+          "children": [
+            {
+              "id": "sheet-left-margin",
+              "type": "row",
+              "children": [],
+              "size": {
+                "px": 8
+              },
+              "hidden": false
+            },
+            {
+              "id": "sheet",
+              "type": "row",
+              "children": [
+                {
+                  "id": "main",
+                  "type": "block",
+                  "content": {
+                    "tab": "active",
+                    "pane": {
+                      "header": {
+                        "content": {
+                          "mod": "dungeon-pane"
+                        },
+                        "height": 32,
+                        "program_background": true
+                      },
+                      "background": "background",
+                      "border": {
+                        "width": 2,
+                        "color": "#0b0807"
+                      },
+                      "focus": {
+                        "width": 2,
+                        "color": "accent"
+                      },
+                      "focus_lone": false,
+                      "veil": 0.15000000596046448,
+                      "gap": 8,
+                      "lone": true
+                    }
+                  }
+                },
+                {
+                  "id": "panel",
+                  "type": "column",
+                  "children": [
+                    {
+                      "id": "panel-body",
+                      "type": "stack",
+                      "children": [
+                        {
+                          "id": "charsheet",
+                          "type": "block",
+                          "content": {
+                            "mod": "dungeon-sheet",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "files",
+                          "type": "block",
+                          "content": {
+                            "mod": "dungeon-files",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "changes",
+                          "type": "block",
+                          "content": {
+                            "mod": "dungeon-changes",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        }
+                      ],
+                      "active": "charsheet"
+                    }
+                  ],
+                  "size": {
+                    "px": 368
+                  },
+                  "min": 280,
+                  "max": 900,
+                  "hidden": false,
+                  "padding": [
+                    1,
+                    0
+                  ],
+                  "background": "background",
+                  "border": {
+                    "width": 2,
+                    "color": "#0b0807"
+                  }
+                }
+              ],
+              "divider": {
+                "width": 0,
+                "color": "#00000000",
+                "hover": "accent"
+              },
+              "gap": 8
+            },
+            {
+              "id": "sheet-right-margin",
+              "type": "row",
+              "children": [],
+              "size": {
+                "px": 8
+              }
+            }
+          ],
+          "resizable": false
+        },
+        {
+          "id": "work-bottom",
+          "type": "row",
+          "children": [],
+          "size": {
+            "px": 8
+          }
+        }
+      ],
+      "resizable": false
+    }
+  ],
+  "background": {
+    "image": "backgrounds/stone2.png",
+    "fit": "cover"
+  },
+  "terminal_padding": [
+    6,
+    18
+  ],
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    16
+  ],
+  "preview": "mods/sheet-tabs/preview.svg"
+}

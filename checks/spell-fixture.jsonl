@@ -1,0 +1,10 @@
+{"type":"user","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>\n<command-args>MOSS-1</command-args>"}}
+{"type":"api-request-blob","message":{"role":"user","content":[{"type":"text","text":"<command-message>orient</command-message>\n<command-name>/orient</command-name>"}]}}
+{"tools":[{"name":"Skill","description":"Invoke a skill. \"subagent_type\":\"fake\"","input_schema":{"subagent_type":{"type":"string"}}}]}
+{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"pdf"},"caller":{"type":"direct"}}]}}
+{"message":{"content":[{"type":"tool_use","id":"t1","name":"Agent","input":{"subagent_type":"miller","description":"x"}}]},"wireToolInputs":{"t1":{"subagent_type":"miller"}}}
+{"message":{"content":[{"type":"tool_use","name":"Agent","input":{"description":"y","subagent_type":"miller"}}]}}
+{"type":"user","message":{"role":"user","content":"<command-message>clear</command-message>\n<command-name>/clear</command-name>"}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"     89 <command-name>/orient</command-name>\n"}]}}
+{"type":"user","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>"}}
+{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"ponytail:ponytail"}}]}}

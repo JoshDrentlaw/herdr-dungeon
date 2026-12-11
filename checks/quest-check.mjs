@@ -1,0 +1,20 @@
+// Checks the Quest Board's ticket/PR parsing against the live quests.js (MOD= points at a mutant copy).
+import { readFileSync } from "fs";
+const src = readFileSync(process.env.MOD ?? new URL("../mods/dungeon-side/quests.js", import.meta.url).pathname, "utf8");
+const pick = name => src.split("\n").find(l => l.startsWith(`const ${name} =`) || l.startsWith(`export const ${name} =`)).replace(/^export /, "");
+const { ticketIn, PR } = new Function(`${pick("TICKET")}\n${pick("NOT_TICKET")}\n${pick("ticketIn")}\n${pick("PR")}\nreturn { ticketIn, PR };`)();
+const pr = s => { const m = PR.exec(s); return m && (m[1] ?? m[2]); };
+const cases = [
+  ["branch", ticketIn("hotfix/MOSS-8558"), "MOSS-8558"],
+  ["worktree name is not a ticket", ticketIn("wt-8558"), undefined],
+  ["House title: ticket", ticketIn("House · PR 11167 · MOSS-8680"), "MOSS-8680"],
+  ["look-alike skipped, real one found", ticketIn("UTF-8 fix for MOSS-12"), "MOSS-12"],
+  ["look-alike alone", ticketIn("SHA-256 hashing"), undefined],
+  ["House title: PR", pr("House · PR 11167 · MOSS-8680"), "11167"],
+  ["review worktree: PR", pr("wt-review-11168"), "11168"],
+  ["no PR", pr("Herdr configurable settings"), null],
+];
+let bad = 0;
+for (const [name, got, want] of cases) if (got !== want) { bad++; console.log(`FAIL ${name}: got ${got}, want ${want}`); }
+console.log(bad ? `${bad} failed` : `all ${cases.length} passed`);
+process.exit(bad ? 1 : 0);

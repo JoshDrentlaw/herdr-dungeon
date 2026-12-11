@@ -1,0 +1,117 @@
+// Dungeon: the character sheet for the active tab, shown in the right panel.
+// Portraits: the 20x20 crabs drawn at 120px, an exact 6x, so the pixel art stays crisp.
+// Data: dungeon-tabs' scout() shares "dungeon.xp" = {address: the status line's export}
+// (~/.claude/statusline-command.sh writes data/dungeon-tabs/xp/<claude pid>.json).
+import { View, div, svg, image } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { agents, terminals, panes, spaces, shared, home, theme, layoutOptions } from "herdr";
+import { CLASS_COLORS, classOf, raceOf, nameOf } from "./party.js";
+import { portraitOf, layerPath, SIZE, SCALE } from "./portrait.js";
+
+// Same as dungeon-files: Jersey 10 gets hard to read below MIN px, so smaller text uses Geist.
+const MIN = 16;
+const T = n => el => { const s = Number(layoutOptions().label_size ?? 100) / 100 * n; return s >= MIN ? el.text_size(s) : el.font_family("Geist").text_size(n); };
+
+// Same as dungeon-tabs.
+const STATUS_WORD = { working: "Working", watching: "On watch", blocked: "Needs you", done: "Done", idle: "Resting" };
+const WAITING = /still running/i;
+const folder = cwd => { if (!cwd) return ""; const h = home(); return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd; };
+const age = ms => { const m = Math.floor(ms / 60000); return m < 1 ? "<1m" : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`; };
+const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
+function label(tab, lead) {
+  const prog = lead?.program?.name;
+  const base = tab.named ? tab.name : prog ?? "Terminal";
+  if (!lead?.program?.agent) return base;
+  const live = clean(lead.title);
+  const path = /^[~/]|^[A-Za-z]:\\/.test((lead.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+  const telling = live && live !== lead.terminal && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== lead.program.key;
+  return (tab.name === prog || !tab.named) && telling ? live : base;
+}
+
+
+// Skills cast this session (purple, as /commands) and subagents summoned (teal), most cast first.
+// "ponytail:ponytail" shows as /ponytail, "sentry:sentry-debug-issue" as /sentry-debug-issue.
+const spellbook = (t, spells) => v_flex().gap(4).p(6).border(2).border_color(t.border).bg(t.canvas)
+  .child(div().map(T(10)).text_color(t.dim).child("SPELLBOOK"))
+  .child(!spells?.length ? div().map(T(13)).text_color(t.dim).child("no spells cast")
+    : h_flex().flex_wrap().gap(5).map(T(12)).children(spells.slice(0, 16).map(sp => {
+      const summon = sp.kind === "summon", color = summon ? t.ansi6 : t.ansi13;
+      const name = summon ? sp.name.charAt(0).toUpperCase() + sp.name.slice(1) : `/${sp.name.split(":").pop()}`;
+      return h_flex().gap(3).px(5).py(1).border(1).border_color(color).text_color(color)
+        .tooltip(summon ? `Summoned ${sp.name} ×${sp.n}` : `Cast ${sp.name} ×${sp.n}`)
+        .child(name).when(sp.n > 1, el => el.child(div().text_color(t.dim).child(`×${sp.n}`)));
+    })));
+
+export default class Sheet extends View {
+  init(_props, cx) {
+    // The "since" clock.
+    cx.timer.every(30000, cx => cx.notify());
+  }
+
+  render(cx) {
+    const t = theme();
+    const tab = (spaces().find(s => s.active)?.tabs ?? []).find(x => x.active);
+    const all = panes().filter(p => p.tab === tab?.id);
+    const lead = all.find(p => p.program?.agent) ?? all[0];
+    const agent = lead && agents().find(a => a.pane === lead.pane);
+    const xp = agent && shared("dungeon.xp")?.[agent.address];
+    const cls = agent && classOf(agent.address);
+    let status = agent?.status ?? tab?.status ?? "idle";
+    if (status === "working" && WAITING.test(terminals().find(k => k.address === agent?.address)?.report?.msg ?? "")) status = "watching";
+    const tone = status === "watching" ? t.ansi6 : t[status] ?? t.border;
+    const pct = Math.max(0, Math.min(100, Number(xp?.pct) || 0));
+    const level = xp ? (Number(xp.compactions) || 0) + 1 : null;
+    const race = cls && raceOf(agent.address);
+
+    const box = (title, ...values) => v_flex().flex_1().min_w(0).gap(2).p(6).border(2).border_color(t.border).bg(t.canvas)
+      .child(div().map(T(10)).text_color(t.dim).child(title))
+      .child(h_flex().gap(5).items_center().map(T(13)).children(values));
+    const word = (s, color) => div().flex_none().text_color(color).child(s);
+
+    const layers = cls && portraitOf(agent.address);
+    const portrait = layers ? div().relative().size(SIZE).children(layers.map(l => image(layerPath(l.file)).size(SIZE).absolute().left(0).top(l.dy * SCALE)))
+      : lead?.program?.icon ? (lead.program.tint ? svg(lead.program.icon).size(48).text_color(t.muted) : image(lead.program.icon).size(48)) : null;
+    const slot = div().id("sheet-portrait").size(SIZE + 12).flex_none().flex().items_center().justify_center()
+      .border(3).border_color(status === "idle" ? t.border : tone).bg(t.canvas)
+      .when(Boolean(portrait), el => el.child(portrait));
+
+    const body = !tab ? div().p(12).map(T(12)).text_color(t.dim).child("No tab")
+      : v_flex().id("sheet-body").flex_1().min_h(0).overflow_y_scrollbar().p(10).gap(10)
+        .child(div().map(T(16)).child(label(tab, lead)))
+        .child(h_flex().gap(10).items_start()
+          .child(slot)
+          .child(v_flex().flex_1().min_w(0).gap(4)
+            .when(Boolean(cls), el => el.child(div().map(T(18)).text_color(t[CLASS_COLORS[cls]]).child(nameOf(agent.address))))
+            .child(h_flex().gap(5).items_center().map(T(12.5))
+              .when(level !== null, el => el.child(word(`Lv ${level}`, t.foreground)))
+              .when(Boolean(race), el => el.child(word(race, t.accent)))
+              .child(div().min_w(0).truncate().text_color(cls ? t[CLASS_COLORS[cls]] : t.muted).child(cls === "Cleric" ? "Cleric of Knowledge" : cls ?? lead?.program?.name ?? "Terminal")))
+            .when(Boolean(agent), el => el.child(h_flex().gap(5).items_center().map(T(11.5))
+              .child(word(STATUS_WORD[status] ?? status, status === "idle" ? t.dim : tone))
+              .when(Boolean(agent.since), el => el.child(word(`· ⧗ ${age(Date.now() - agent.since)}`, t.dim)))))
+            .when(Boolean(xp?.model), el => el.child(div().map(T(11)).text_color(t.dim).child(xp.model)))))
+        .when(Boolean(xp), el => el
+          .child(v_flex().gap(3)
+            .child(h_flex().map(T(11)).text_color(t.dim)
+              .child(div().child(`XP ${pct}%`)).child(div().flex_1())
+              .child(div().child(`${level - 1} compaction${level === 2 ? "" : "s"}`)))
+            .child(div().w_full().h(10).p(1).border(1).border_color(t.border).bg(t.canvas)
+              .when(pct > 0, el => el.child(div().h_full().w(`${pct}%`).bg(t.ansi10)))))
+          .child(h_flex().gap(6)
+            .child(box("GOLD", word(`${(Number(xp.cost) || 0).toFixed(2)} gp`, t.ansi3)))
+            .child(box("DAMAGE", word(`+${xp.add ?? 0}`, t.ansi2), word(`−${xp.del ?? 0}`, t.ansi1))))
+          .child(h_flex().gap(6)
+            .child(box("LOOT", ...(xp.staged || xp.modified || xp.untracked
+              ? [xp.staged > 0 && word(`${xp.staged} staged`, t.ansi2), xp.modified > 0 && word(`${xp.modified} modified`, t.ansi3), xp.untracked > 0 && word(`${xp.untracked} untracked`, t.muted)].filter(Boolean)
+              : [word("none", t.dim)]))))
+          .child(spellbook(t, xp.spells)))
+        .child(v_flex().gap(3).map(T(11))
+          .child(h_flex().gap(6).child(word("BRANCH", t.dim)).child(div().min_w(0).truncate().text_color(t.muted).child(xp?.branch || lead?.branch || "none")))
+          .child(h_flex().gap(6).child(word("FOLDER", t.dim)).child(div().min_w(0).truncate().text_color(t.muted).child(folder(lead?.cwd) || "—"))));
+
+    return v_flex().id("sheet").size_full().min_h(0).overflow_hidden().text_color(t.foreground).map(T(13))
+      .child(h_flex().h(32).flex_none().px(14).gap(8).items_center().map(T(12.5))
+        .child(div().font_medium().child("Character Sheet")))
+      .child(body);
+  }
+}
