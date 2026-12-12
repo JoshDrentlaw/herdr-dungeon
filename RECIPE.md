@@ -15,8 +15,8 @@ Left to right: a **sidebar** (268px, 44–480) and the **work area**. The backgr
 
 Theme `dungeon`: chrome `#120d0a`, canvas `#0e0a08`, surface `#1f1812`, border `#4a3828`, muted
 `#a8957a`, dim `#6b5d4d`, accent (torchlight orange) `#ff9f1c` on `#1a1410`; status colors working
-`#ff9f1c`, blocked `#e03c2c`, done `#50c878`, idle `#6b6358`. UI font Jersey 10, never smaller than 16px
-on screen.
+`#ff9f1c`, blocked `#e03c2c`, done `#50c878`, idle `#6b6358`. UI font Jersey 10: at least 16px in the sheet, panels and toasts;
+the sidebar, tabs and pane headers scale with the Label size option instead.
 
 **Sidebar**, top to bottom:
 
@@ -87,14 +87,19 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   `rate_limits`, and the skills/subagents counted from the transcript.
 - Herdr API: `agents()`, `terminals()` (with `parent`, for followers), `spaces()`, `panes()`,
   `layoutOptions()`, `openOverlay`, `run` (`space.close`, `tab.new`, `agent.focus` …).
-- Programs: `git` (read-only: toplevel, branch, status, diff, ahead/behind) and `hc` (`read`, `keys` to
-  answer a toast's Yes/No, `label` to pin, `machine ls`, `exec pgrep`). No network.
+- Programs: `git` (reads toplevel, branch, status, diff, ahead/behind; the Changes panel's Commit button
+  runs `git add -A` and `git commit`) and `hc` (`read`, `keys` to answer a toast's Yes/No, `get`, `label`
+  to pin, `machine ls` / `add` / `rm` from the Realms menu, `exec pgrep`). No network.
 
 ## Watch out
 
+- **Copy more than `layouts/` and `mods/`.** The look also needs `themes/dungeon.json` (to `themes/`)
+  and `backgrounds/stone2.png` (to `backgrounds/`), and the sheet needs the status line:
+  `statusline/statusline-command.sh` copied to `~/.claude/dungeon-statusline.sh`. The repo's
+  `install.sh` does all of it.
 - **The status line is part of the theme.** Without it in Claude Code's `settings.json`
-  (`"statusLine": {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}`) the sheet,
-  gold and supplies stay empty. It needs `jq`. Its agent detection reads `/proc` (Linux); elsewhere it
+  (`"statusLine": {"type": "command", "command": "bash ~/.claude/dungeon-statusline.sh"}`) the sheet and
+  gold stay empty and the supplies always read full. It needs `jq`. Its agent detection reads `/proc` (Linux); elsewhere it
   falls back quietly.
 - Herdr's live reload doesn't follow symlinks: copy files into place, or reload with `app.restart`.
 - The menus also offer "MOSS worktree…", "Review PR…" and "worktree down" when a personal

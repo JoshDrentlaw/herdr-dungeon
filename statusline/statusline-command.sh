@@ -32,7 +32,7 @@ RESET='\033[0m'
 
 # ── Git info (cached) ──────────────────────────────────────────
 # One cache per directory: sessions in different repos would otherwise show each other's branch.
-CACHE_FILE="/tmp/claude-statusline-git-cache-$(printf '%s' "$CWD" | md5sum | cut -c1-12)"
+CACHE_FILE="/tmp/claude-statusline-git-cache-$(printf '%s' "$CWD" | cksum | cut -d' ' -f1)"
 CACHE_MAX_AGE=5
 
 cache_is_stale() {

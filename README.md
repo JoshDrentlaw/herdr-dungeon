@@ -43,7 +43,8 @@ your projects are arranged:
 
 - **Region:** a machine (this computer, or a remote one).
 - **Town:** a repo's main checkout.
-- **Dungeon:** a worktree, nested under its town. **Bounty:** a PR-review worktree.
+- **Dungeon:** a worktree, nested under its town. **Bounty:** a PR-review worktree, one whose folder
+  name contains "review" (`app-review-482`).
 - **Infirmary:** a bounty where House is treating the patient (the PR).
 - **Camp:** a space outside any repo.
 
@@ -96,7 +97,8 @@ its theme and its font, [Jersey 10](https://fonts.google.com/specimen/Jersey+10)
 bundled in `mods/dungeon-side/fonts/`).
 
 The sheet's XP, gold, damage, loot and spellbook, and the Treasury's supplies, come from the included
-Claude Code status line (`statusline/statusline-command.sh`), which needs `jq`.
+Claude Code status line (`statusline/statusline-command.sh`, linked as `~/.claude/dungeon-statusline.sh`),
+which needs `jq`.
 
 `RECIPE.md` describes the whole layout for an agent to rebuild it from scratch, the way Herdr's gallery
 installs layouts.
@@ -109,7 +111,7 @@ installs layouts.
 | `mods/dungeon-sheet` | Character sheet: portrait, stats, loot, spellbook. |
 | `mods/dungeon-tabs`, `-pane`, `-toast`, `-changes`, `-files` | Tab cards, pane headers, game-event toasts, and the side panels. |
 | `layouts/dungeon.json`, `themes/dungeon.json`, `backgrounds/` | The layout, colors and stone wall. |
-| `statusline/statusline-command.sh` | Claude Code status line. Writes the XP, rests and spellbook data the mods read. |
+| `statusline/statusline-command.sh` | Claude Code status line. Writes the XP, gold, supplies and spellbook data the mods read. |
 | `checks/` | `bash checks/all.sh` runs them all. |
 | `docs/` | README images. |
 

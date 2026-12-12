@@ -5,7 +5,7 @@
 # loads a backup as a mod).
 set -euo pipefail
 repo="$(cd "$(dirname "$0")" && pwd)"
-herdr="${HERDR_CONFIG:-$HOME/.config/herdr-app}"
+herdr="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 backup="$HOME/.local/share/herdr-dungeon/backup-$(date +%Y%m%d-%H%M%S)"
 
 link() { # link <repo path> <target>
@@ -29,16 +29,18 @@ if [[ "$repo" != "$(cd "$herdr" 2>/dev/null && pwd)" ]]; then
   link themes/dungeon.json "$herdr/themes/dungeon.json"
   link backgrounds/stone2.png "$herdr/backgrounds/stone2.png"
 fi
-link statusline/statusline-command.sh "$HOME/.claude/statusline-command.sh"
+# Its own file name, so an existing ~/.claude/statusline-command.sh is never touched.
+link statusline/statusline-command.sh "$HOME/.claude/dungeon-statusline.sh"
 
 # Claude Code runs the status line only when its settings name it. Add it if there's none; never replace another.
 command -v jq >/dev/null || { echo "note    install jq: the status line needs it"; exit 0; }
-settings="$HOME/.claude/settings.json" want='bash ~/.claude/statusline-command.sh'
+settings="$HOME/.claude/settings.json" want='bash ~/.claude/dungeon-statusline.sh'
 have="$(jq -r '.statusLine.command // empty' "$settings" 2>/dev/null || true)"
 if [[ -z "$have" ]]; then
   [[ -f "$settings" ]] || echo '{}' > "$settings"
-  jq --arg c "$want" '.statusLine = {type: "command", command: $c}' "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
-  echo "set     statusLine in $settings"
-elif [[ "$have" != *statusline-command.sh* ]]; then
+  if jq --arg c "$want" '.statusLine = {type: "command", command: $c}' "$settings" > "$settings.tmp" 2>/dev/null; then
+    mv "$settings.tmp" "$settings"; echo "set     statusLine in $settings"
+  else rm -f "$settings.tmp"; echo "note    couldn't read $settings: add \"statusLine\": {\"type\": \"command\", \"command\": \"$want\"}"; fi
+elif [[ "$have" != *dungeon-statusline.sh* ]]; then
   echo "note    $settings already has a status line ($have): set \"statusLine.command\" to \"$want\" to use the theme's"
 else echo "ok      statusLine in $settings"; fi
