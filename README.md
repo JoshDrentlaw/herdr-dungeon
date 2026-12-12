@@ -1,13 +1,87 @@
 # herdr-dungeon
 
-A D&D / roguelike theme for Herdr: every agent session is a party member with a rolled
-class, race, name and portrait. Spaces are Realms (towns, dungeons, bounties, camps), tickets are quests,
-usage limits are short and long rests, and skills and subagents fill a spellbook.
+A D&D / roguelike theme for Herdr, for people who run a lot of coding agents at once. Every agent session
+becomes a party member with a class, race, name and portrait. Your repos become a map of towns and dungeons,
+tickets become quests, usage limits become rests, and the skills and subagents a session uses fill its
+spellbook. The point isn't just the costume. "Thorgrim the Dwarf Fighter" is far easier to keep track of
+than "the third Claude tab", and the game words make the state of a dozen sessions readable at a glance.
+
+![The whole party: 11 races × 13 classes](docs/party.png)
+
+## Features
+
+### A party that rolls itself
+
+Each session rolls a **class**, a **race** and a **name** from its terminal's address, so the same session
+keeps the same character through moves, restarts and `cd`. A new terminal is a new character. There are
+13 classes and 11 races (143 dressed sprites) and 24 names per race, all unique, so names stay a reliable
+handle ("I had that conversation with Thorgrim"). One class is reserved: **Dr. House** review sessions
+(`claude --agent house`) are always *House the Human Cleric*.
+
+### The character sheet
+
+Select a session and its sheet opens beside it:
+
+- **A hi-res portrait.** It's built in layers on a 64×64 grid: race body, class outfit, and random extras
+  rolled per character (capes, pets, wings, scars, beards, hats, a second item in hand).
+- **Level and XP.** XP is how full the session's context window is. Each compaction is a level gained.
+- **Gold** is what the session has cost, and **Damage** is lines added and removed.
+- **Loot** is the uncommitted work in its checkout (staged, modified, untracked).
+- **Spellbook:** every skill the session cast (`/orient ×3`) and every subagent it summoned, counted
+  from its transcript.
+
+<p>
+  <img src="docs/sheet.png" width="360" alt="A character sheet">
+  <img src="docs/portraits.png" width="760" alt="Ten rolled portraits">
+</p>
+
+### Realms: your repos as a map
+
+The sidebar draws your workspaces as a map, built from git rather than folder layout, so it works however
+your projects are arranged:
+
+- **Region:** a machine (this computer, or a remote one).
+- **Town:** a repo's main checkout.
+- **Dungeon:** a worktree, nested under its town. **Bounty:** a PR-review worktree.
+- **Infirmary:** a bounty where House is treating the patient (the PR).
+- **Camp:** a space outside any repo.
+
+Each session's sprite appears where its terminal actually *is*. If an agent `cd`s into a worktree that has no
+space of its own, it shows up as a visiting dungeon row under its town, and clicking the row takes you to
+it. Right-click a worktree for its menu, including tearing it down.
+
+### Quest board and party roster
+
+Sessions are grouped by **quest**: a ticket key found in the branch, the session's title, or its tab. PR
+reviews are bounties, and sessions with no ticket gather in the **Tavern**. Each row shows a cast bar: it
+charges while the agent works, is full when it's done, and pulses red when it needs you. A session that's
+only waiting on a background task shows as *on watch* instead of working. The most urgent session floats
+to the top.
+
+### Followers and summons
+
+Agents can start helper agents. A helper that runs in its own terminal is a **follower**: it nests under its
+leader, wearing its own sprite and the name its leader's class gives it. A Cleric's helpers are
+**acolytes**, a Wizard's are **apprentices**, a Warlock's are **imps**. Quick built-in subagents that come
+and go are **summons**, and they show up in the spellbook instead.
+
+![Realms and followers](docs/legend.png)
+
+### Rests
+
+The **Treasury** turns usage limits into rest timers. **Spell slots** are the 5-hour limit, with a
+countdown to the next *short rest*. **Hit dice** are the weekly limit, with a countdown to the *long rest*.
+
+### Game-event toasts
+
+When a session finishes, it *returns from the quest*. When it hits a permission prompt, it *calls for
+aid*, and for a simple yes/no request the toast carries **Yes** and **No** buttons, so you can answer
+without switching tabs.
 
 ## Install
 
 ```sh
-git clone <this repo> ~/dev/herdr-dungeon
+git clone https://github.com/JoshDrentlaw/herdr-dungeon ~/dev/herdr-dungeon
 ~/dev/herdr-dungeon/install.sh
 ```
 
@@ -15,6 +89,9 @@ git clone <this repo> ~/dev/herdr-dungeon
 already there to `~/.local/share/herdr-dungeon/backup-<date>/`. Then pick the `dungeon` layout and theme in
 Herdr. The UI font is [Jersey 10](https://fonts.google.com/specimen/Jersey+10): put the .ttf in
 `~/.config/herdr-app/fonts/` and set `"ui_font": "Jersey 10"`.
+
+The sheet's XP, gold, damage, loot and spellbook come from the included Claude Code status line
+(`statusline/statusline-command.sh`), which `install.sh` links to `~/.claude/statusline-command.sh`.
 
 ## What's here
 
@@ -26,6 +103,7 @@ Herdr. The UI font is [Jersey 10](https://fonts.google.com/specimen/Jersey+10): 
 | `layouts/dungeon.json`, `themes/dungeon.json`, `backgrounds/` | The layout, colors and stone wall. |
 | `statusline/statusline-command.sh` | Claude Code status line. Writes the XP, rests and spellbook data the mods read. |
 | `checks/` | `bash checks/all.sh` runs them all. |
+| `docs/` | README images. |
 
 ## Editing
 
