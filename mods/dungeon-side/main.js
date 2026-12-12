@@ -5,6 +5,7 @@ import { AgentList } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { coins, coinText } from "./party.js";
+import { SUPPLIES, fills, warning } from "./supplies.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -54,11 +55,10 @@ export default class SheetSide extends View {
     return h_flex().size_full().pt(11).pl(10).pr(8).gap(3).items_center().child(this.search(t, mac, width)).child(toggle);
   }
 
-  // Guild Hall: the Treasury. Spell slots = what's left of the account's 5-hour limit, long rest = when it
-  // resets, gold = what the open sessions have spent. From the status line export dungeon-tabs shares
-  // as "dungeon.xp"; each session's copy is as old as its last reply, so the newest window wins.
-  // 5e rests map onto the usage limits: spell slots come back on a short rest (the 5-hour window), hit dice
-  // on a long rest (the weekly one). Each reads the newest window across the sessions that hasn't reset yet.
+  // Guild Hall: the Treasury: the coins the open sessions have spent, and the party's Supplies (see
+  // supplies.js): torches for the 5-hour limit, rations for the weekly one. From the status line export
+  // dungeon-tabs shares as "dungeon.xp"; each session's copy is as old as its last reply, so each supply
+  // reads the newest window across the sessions that hasn't reset yet.
   treasury(t, narrow) {
     const files = Object.values(shared("dungeon.xp") ?? {});
     const left = (used, reset) => {
@@ -71,21 +71,34 @@ export default class SheetSide extends View {
       return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 1440)}d ${Math.floor(m / 60) % 24}h`;
     };
     const gold = files.reduce((sum, f) => sum + (Number(f?.cost) || 0), 0);
-    const rests = [
-      { id: "slots", name: "Spell slots", rest: "Short rest", limit: "5-hour", color: t.ansi13, ...left("slots", "rest") },
-      { id: "dice", name: "Hit dice", rest: "Long rest", limit: "weekly", color: t.ansi9, ...left("dice", "longRest") },
-    ];
-    const tip = r => `${r.name}: ${Math.round(r.pct)}% of the ${r.limit} limit left${r.at ? ` · ${r.rest.toLowerCase()} in ${until(r.at)}` : ""}`;
-    const pips = (r, size) => [0, 1, 2, 3, 4].map(k => div().size(size).flex_none().border(1).border_color(r.color).when(r.pct > k * 20, el => el.bg(r.color)));
+    const supplies = SUPPLIES.map(s => ({ ...s, ...left(s.used, s.reset) }));
+    const tip = s => `${s.name}: ${Math.round(s.pct)}% of the ${s.limit} limit left${s.at ? ` · ${s.rest} in ${until(s.at)}` : ""}`;
+    // ponytail: drawn pixel stand-ins until the torch and ration art arrives.
+    const torch = f => v_flex().w(7).h(14).flex_none().items_center().justify_end()
+      .child(f > 0 ? div().size(f >= 0.5 ? 5 : 3).rounded(1).bg(t.accent) : div().h(5))
+      .child(div().w(2).h(8).bg(f > 0 ? "#8b5a2b" : t.dim));
+    const ration = f => div().relative().w(9).h(8).flex_none().rounded(2).border(1).border_color("#c9a66b")
+      .child(div().absolute().left(0).top(0).bottom(0).w(7 * f).bg("#c9a66b"));
+    const glyph = (s, f) => s.id === "torches" ? torch(f) : ration(f);
     if (narrow) return v_flex().id("treasury").size_full().items_center().justify_center().gap(6)
-      .children(rests.map(r => v_flex().id(`treasury-${r.id}`).gap(2).items_center().tooltip(`${tip(r)} · ${coinText(gold)} spent`).children(pips(r, 7))));
+      .children(supplies.map(s => {
+        const fs = fills(s.pct, s.count), n = fs.filter(f => f > 0).length;
+        return h_flex().id(`treasury-${s.id}`).gap(3).items_center().tooltip(`${tip(s)} · ${coinText(gold)} spent`)
+          .child(glyph(s, fs[Math.max(0, n - 1)])).child(div().text_size(L() * 10).text_color(t.dim).child(String(n)));
+      }));
     return v_flex().id("treasury").size_full().px(16).justify_center().gap(5).border_b(1).border_color(t.border).text_size(L() * 11.5)
       .child(h_flex().items_center().text_color(t.dim).font_medium().child("Treasury").child(div().flex_1())
         .child(h_flex().gap(4).tooltip(`Spent by the open sessions ($${gold.toFixed(2)}; 1 gp = $1)`)
           .children(coins(gold).map(c => div().text_color(c.color).child(`${c.n} ${c.unit}`)))))
-      .children(rests.map(r => h_flex().id(`treasury-${r.id}`).gap(3).items_center().tooltip(tip(r)).children(pips(r, 10))
-        .child(div().flex_1())
-        .child(div().text_color(t.dim).child(r.at ? `${r.rest.toLowerCase()} in ${until(r.at)}` : r.rest.toLowerCase()))));
+      .children(supplies.map(s => {
+        const low = warning(s, s.pct);
+        return h_flex().id(`treasury-${s.id}`).gap(6).items_center().tooltip(tip(s))
+          .child(div().w(L() * 46).flex_none().whitespace_nowrap().text_color(t.muted).child(s.name))
+          .child(h_flex().gap(2).items_end().flex_none().children(fills(s.pct, s.count).map(f => glyph(s, f))))
+          .child(div().flex_1())
+          .child(div().min_w(0).truncate().text_color(low ? t.blocked : t.dim)
+            .child(low ? `${low}${s.at ? ` · ${until(s.at)}` : ""}` : s.at ? `${s.rest} in ${until(s.at)}` : s.rest));
+      }));
   }
 
   // "Party 12": the window has no status row to count them, and the heading says how many need you

@@ -2,7 +2,7 @@
 
 A D&D / roguelike theme for Herdr, for people who run a lot of coding agents at once. Every agent session
 becomes a party member with a class, race, name and portrait. Your repos become a map of towns and dungeons,
-tickets become quests, usage limits become rests, and the skills and subagents a session uses fill its
+tickets become quests, usage limits become torches and rations, and the skills and subagents a session uses fill its
 spellbook. The point isn't just the costume. "Thorgrim the Dwarf Fighter" is far easier to keep track of
 than "the third Claude tab", and the game words make the state of a dozen sessions readable at a glance.
 
@@ -68,10 +68,13 @@ and go are **summons**, and they show up in the spellbook instead.
 
 ![Realms and followers](docs/legend.png)
 
-### Rests
+### Supplies
 
-The **Treasury** turns usage limits into rest timers. **Spell slots** are the 5-hour limit, with a
-countdown to the next *short rest*. **Hit dice** are the weekly limit, with a countdown to the *long rest*.
+Usage limits are shared by every session, so they're party gear in the **Treasury**, not character stats.
+The 5-hour limit is a pack of five **torches** (a D&D torch burns for an hour), relit at the *short rest*.
+The weekly limit is seven days of **rations**, restocked at the *long rest*. They burn and get eaten down
+as you use them, with the countdown beside them, and a row only speaks up when it runs low: *guttering*,
+*down to hardtack*.
 
 ### Game-event toasts
 
@@ -98,7 +101,7 @@ The sheet's XP, gold, damage, loot and spellbook come from the included Claude C
 
 | Path | What |
 |---|---|
-| `mods/dungeon-side` | Left sidebar: Treasury (rests), Realms, Party roster, Quest Board. Holds the master `party.js`. |
+| `mods/dungeon-side` | Left sidebar: Treasury (coins and supplies), Realms, Party roster, Quest Board. Holds the master `party.js`. |
 | `mods/dungeon-sheet` | Character sheet: portrait, stats, loot, spellbook. |
 | `mods/dungeon-tabs`, `-pane`, `-toast`, `-changes`, `-files` | Tab cards, pane headers, game-event toasts, and the side panels. |
 | `layouts/dungeon.json`, `themes/dungeon.json`, `backgrounds/` | The layout, colors and stone wall. |
