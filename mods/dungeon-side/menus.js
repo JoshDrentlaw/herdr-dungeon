@@ -1,8 +1,14 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { closeOverlay, exec, home, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
+import { appHome, closeOverlay, exec, home, keys, machines, openOverlay, panes, props, readTextFile, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import { L } from "./sidebar.js";
+
+// The MOSS items (MOSS worktree, Review PR, worktree down) need a work setup that isn't part of this theme:
+// the moss-worktree mod and ~/dev/docker/bin/worktree. Without them, Herdr's own worktree items stay.
+const work = { mod: false, script: false };
+readTextFile(`${appHome()}/mods/moss-worktree/main.js`).then(t => { work.mod = t != null; });
+readTextFile(`${home()}/dev/docker/bin/worktree`).then(t => { work.script = t != null; });
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -135,7 +141,7 @@ export class SidebarMenu {
     // bin/worktree leaves Herdr alone, so a space's menu closes the space itself once down
     // exits 0. A visitor row's menu (options.folder) has no space of its own: its id is the host's.
     const m = this.cwd?.match(/^(.*)\/(wt|ll)(?:-review)?-(\d+)(?:\/|$)/);
-    const down = m && m[1] === `${home()}/dev` && { label: "worktree down", icon: "x", action: () => {
+    const down = work.script && m && m[1] === `${home()}/dev` && { label: "worktree down", icon: "x", action: () => {
       closeOverlay(props().overlay);
       const args = [`${home()}/dev/docker/bin/worktree`, m[3], m[2] === "ll" ? "--ll" : "--slim"];
       // On success the visitor's down tab (in the host space) closes its own pane; a failure stays to be read.
@@ -145,12 +151,13 @@ export class SidebarMenu {
         : ["bash", "-c", '"$0" down "$1" "$2" && herdr-app do space.close --id "$3" --confirmed true >/dev/null', ...args, id] });
     } };
     const git = [
-      ...(this.git ? [moss("MOSS worktree\u2026", "up"), moss("Review PR\u2026", "review"), worktree("Open worktree", "open")] : []),
+      ...(this.git && work.mod ? [moss("MOSS worktree\u2026", "up"), moss("Review PR\u2026", "review")] : []),
+      ...(this.git ? [worktree("Open worktree", "open")] : []),
       ...(this.git === "linked" ? [down || worktree("Remove worktree", "remove")] : []),
     ];
     // Herdr's worktree dialog only takes a space, so it would act on the host's checkout: a visitor row
     // keeps just the items that take its folder.
-    if (this.options.folder) return this.git ? [moss("MOSS worktree\u2026", "up"), moss("Review PR\u2026", "review"), ...(down ? [down] : [])] : [];
+    if (this.options.folder) return this.git ? [...(work.mod ? [moss("MOSS worktree\u2026", "up"), moss("Review PR\u2026", "review")] : []), ...(down ? [down] : [])] : [];
     return [
       command("Rename", "square-pen", "space.rename"),
       ...git,

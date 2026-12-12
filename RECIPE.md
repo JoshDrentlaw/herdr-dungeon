@@ -1,0 +1,119 @@
+# Dungeon
+
+A D&D / roguelike Herdr layout for running many coding agents at once. Every agent session becomes a
+party member with a rolled class, race, name and pixel portrait; repos become a map of towns and
+dungeons, tickets become quests, the account's usage limits become torches and rations, and a character
+sheet beside the focused session shows its level, gold, loot and spellbook. Pixel font (Jersey 10) on a
+stone wall, in warm torchlight colors.
+
+![Dungeon](preview.png)
+
+## What you see
+
+Left to right: a **sidebar** (268px, 44–480) and the **work area**. The background everywhere is
+`backgrounds/stone2.png` (cover), a dark stone wall that shows between the pieces.
+
+Theme `dungeon`: chrome `#120d0a`, canvas `#0e0a08`, surface `#1f1812`, border `#4a3828`, muted
+`#a8957a`, dim `#6b5d4d`, accent (torchlight orange) `#ff9f1c` on `#1a1410`; status colors working
+`#ff9f1c`, blocked `#e03c2c`, done `#50c878`, idle `#6b6358`. UI font Jersey 10, never smaller than 16px
+on screen.
+
+**Sidebar**, top to bottom:
+
+1. **Top** (46px): the title bar area.
+2. **Treasury** (94px). Header row: "Treasury" and, right-aligned, what the open sessions have cost as
+   colored D&D coins at real exchange rates with 1 gp = $1 (`10 pp 7 gp 9 sp 8 cp`; pp `#e5e4e2`, gp
+   `#ffd700`, sp `#c0c0c8`, cp `#d2804a`). Under it the party's **Supplies**: *Torches*, five torch
+   icons for the 5-hour usage limit (20% each), and *Rations*, seven ration icons for the weekly limit
+   (one per day), each with its countdown on the right ("short rest in 2h 8m", "long rest in 5d 17h").
+3. **Realms** (weight 1, min 90): the spaces as a map, grouped by git, not folders. Region = machine,
+   Town = a repo's main checkout, Dungeon = a worktree under its town, Bounty = a PR-review worktree,
+   Infirmary = a bounty a Cleric (reviewer) is in, Camp = a space outside any repo. Each row has a realm
+   icon, a color or letter mark, and the sprites of the sessions whose terminal is there.
+4. **Party** (weight 1, min 90): the agents grouped under **quests** (a ticket key such as `ABC-123`
+   found in the branch, session title or tab name), PR reviews as bounties, the rest in the **Tavern**.
+   Each row: the character's sprite in its class color, "Name the Race Class", and a cast bar. Helper
+   agents nest under their leader as **followers** with a follower icon and a word from the leader's
+   class (a Wizard's apprentice, a Cleric's acolyte, a Warlock's imp).
+5. **Footer** (32px).
+
+**Work area**: a **tab row** (72px) of inventory-card tabs, one per tab, with the session's sprite; a
+"+" button for a new tab. Below it, 8px margins around the **pane** (`dungeon-pane` headers on each
+terminal) and a **side panel** (368px, 280–900) that stacks three views: the **character sheet**
+(default), **Files** and **Changes**.
+
+**The character sheet**: a 64×64 layered portrait (race body, class outfit, rolled extras: capes, pets,
+wings, scars, beards, hats, a second item), "Name, the Race Class", Level and an XP bar (context window
+use; each compaction is a level), GOLD in coins, DAMAGE (lines added/removed), LOOT (staged, modified,
+untracked files in its checkout) and SPELLBOOK (skills cast and subagents summoned, with counts).
+
+## How it behaves
+
+- **Characters are rolled from the terminal's address** (a hash), so a session keeps its class, race,
+  name and portrait through moves and restarts, and a new terminal is a new character. 13 classes ×
+  11 races, 24 names per race. One reserved character: a session started as `claude --agent house` is
+  always *House, the Human Cleric of Knowledge*.
+- **Agent status** shows on the party row's cast bar: *working* charges in orange, *done* is full green,
+  *blocked* (needs you) pulses red and floats the row to the top, *idle* is grey. A session waiting only
+  on a background task reads *on watch*.
+- **Clicks**: a realm row shows that space; a party row shows that agent; right-click a realm row for its
+  menu (Rename, Open/Remove worktree, Color, Close). If an agent `cd`s into a worktree that has no space,
+  a *visiting* row appears under its town; clicking it goes to the agent.
+- **Supplies** burn down: a torch at half or more is lit, below half it's a low flame, at zero a
+  charred stick; rations go full, half-eaten, empty. Only a row on its last item speaks up, in red:
+  *guttering* / *down to hardtack*, then *torches out* / *rations gone*. Hover shows the exact percent.
+  With the sidebar folded to a rail, the Treasury is one icon and a count per supply.
+- **Toasts** are game events: a finished session *returns from the quest*, a permission prompt *calls
+  for aid*, and a simple yes/no prompt gets **Yes** / **No** buttons that answer it in place.
+- **New sessions open their character sheet** in the side panel.
+- Layout options (Settings > Look): pane gaps, sidebar button (fold to rail / hide), space marks (color /
+  letter), helpers (shown / folded) and **Label size** (100–160%), which scales the sidebar's text.
+
+## Built from
+
+- `layouts/dungeon.json`: root row with `theme: "dungeon"`, `ui_font: "Jersey 10"`, the stone
+  background, `titlebar: "none"` and `toast: "dungeon-toast"`. `sidebar` column of `dungeon-side` blocks
+  with `props.part` = `top`, `treasury`, `spaces`, `agents`, `foot`; `work` column with the
+  `dungeon-tabs` block, then `dungeon-pane` as `main` and the `panel-body` stack of `dungeon-sheet`,
+  `dungeon-files`, `dungeon-changes` (each `props.bare: true`).
+- `themes/dungeon.json`, `backgrounds/stone2.png`, `mods/dungeon-side/fonts/Jersey10-Regular.ttf` (OFL).
+- `mods/dungeon-side/party.js` holds the rolls (classes, races, names, followers, coins) and is copied
+  into dungeon-pane, -sheet, -tabs and -toast because mods can't share files. Sprites and portrait
+  layers are plain SVG rects (`svg`/`g`/`rect` only) in each mod's folders.
+- Data: the sheet, gold and supplies read `shared("dungeon.xp")`, which `dungeon-tabs` fills from files
+  the **Claude Code status line** (`statusline/statusline-command.sh`) writes to
+  `~/.config/herdr-app/data/dungeon-tabs/xp/` on every reply (a fixed path: it doesn't follow
+  `HERDR_APP_HOME`): context use, cost, lines, the 5-hour and weekly
+  `rate_limits`, and the skills/subagents counted from the transcript.
+- Herdr API: `agents()`, `terminals()` (with `parent`, for followers), `spaces()`, `panes()`,
+  `layoutOptions()`, `openOverlay`, `run` (`space.close`, `tab.new`, `agent.focus` …).
+- Programs: `git` (read-only: toplevel, branch, status, diff, ahead/behind) and `hc` (`read`, `keys` to
+  answer a toast's Yes/No, `label` to pin, `machine ls`, `exec pgrep`). No network.
+
+## Watch out
+
+- **The status line is part of the theme.** Without it in Claude Code's `settings.json`
+  (`"statusLine": {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}`) the sheet,
+  gold and supplies stay empty. It needs `jq`. Its agent detection reads `/proc` (Linux); elsewhere it
+  falls back quietly.
+- Herdr's live reload doesn't follow symlinks: copy files into place, or reload with `app.restart`.
+- The menus also offer "MOSS worktree…", "Review PR…" and "worktree down" when a personal
+  `moss-worktree` / `moss-menu` mod and `~/dev/docker/bin/worktree` exist. They don't ship here; without
+  them those items are hidden and "+" opens Herdr's `new-menu`.
+- Claude Code passes the status line only the 5-hour and weekly limits; the diamond icons in
+  `mods/dungeon-side/supplies/` wait for a per-model weekly limit.
+- Gold adds up the open sessions only; closing a session drops its cost from the Treasury.
+- At large label sizes the Treasury's 94px gets tight; the supply labels are kept to one line so it fits.
+
+## Done when
+
+- `herdr-app check` passes for all seven `dungeon-*` mods and `herdr-app status` shows no errors with the
+  `dungeon` layout selected.
+- The window shows the stone wall, Jersey 10 text and the dungeon colors without touching settings.
+- A new Claude Code session gets a party row with a sprite and "Name the Race Class", the same one after
+  `app.restart`, and its sheet opens beside it.
+- After one reply, the sheet shows Level/XP and gold, the Treasury shows coins, and Torches/Rations show
+  the account's usage with countdowns.
+- An agent waiting on a permission prompt pulses red at the top of the Party and raises a *calls for aid*
+  toast; a yes/no prompt's **Yes** answers it.
+- `bash checks/all.sh` passes.

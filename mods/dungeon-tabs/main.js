@@ -4,6 +4,10 @@ import { agents, terminals, home, appHome, hc, readTextFile, spaces, panes, chec
 import { CLASS_COLORS, classOf, nameOf, crabOf } from "./party.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
+// "+" opens moss-menu (a work copy of Herdr's new-menu) where it's installed, Herdr's own new-menu elsewhere.
+let newMenu = "new-menu";
+readTextFile(`${appHome()}/mods/moss-menu/main.js`).then(t => { if (t != null) newMenu = "moss-menu"; });
+
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
@@ -443,7 +447,7 @@ export default class Tabs extends View {
         .when(hiddenRight.length > 0, el => el.child(fade("right"))))
       .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
       .child(div().h(TAB_HEIGHT).self_end().flex_none().flex().items_center()
-        .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "moss-menu", kind: "popup", width: 250, height: 512 }))))
+        .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: newMenu, kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
         .when(panelIcons && enabled.includes("charsheet"), el => el.child(panelButton("charsheet", "Sheet", "mods/dungeon-sheet/sheet.svg")))

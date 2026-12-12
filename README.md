@@ -89,13 +89,17 @@ git clone https://github.com/JoshDrentlaw/herdr-dungeon ~/dev/herdr-dungeon
 ~/dev/herdr-dungeon/install.sh
 ```
 
-`install.sh` symlinks the mods, layout, theme, background and status line into place, and moves anything
-already there to `~/.local/share/herdr-dungeon/backup-<date>/`. Then pick the `dungeon` layout and theme in
-Herdr. The UI font is [Jersey 10](https://fonts.google.com/specimen/Jersey+10): put the .ttf in
-`~/.config/herdr-app/fonts/` and set `"ui_font": "Jersey 10"`.
+`install.sh` symlinks the mods, layout, theme, background and status line into place (moving anything
+already there to `~/.local/share/herdr-dungeon/backup-<date>/`), and adds the status line to Claude Code's
+`settings.json` unless you already have a different one. Then pick the `dungeon` layout in Herdr: it brings
+its theme and its font, [Jersey 10](https://fonts.google.com/specimen/Jersey+10) (SIL Open Font License,
+bundled in `mods/dungeon-side/fonts/`).
 
-The sheet's XP, gold, damage, loot and spellbook come from the included Claude Code status line
-(`statusline/statusline-command.sh`), which `install.sh` links to `~/.claude/statusline-command.sh`.
+The sheet's XP, gold, damage, loot and spellbook, and the Treasury's supplies, come from the included
+Claude Code status line (`statusline/statusline-command.sh`), which needs `jq`.
+
+`RECIPE.md` describes the whole layout for an agent to rebuild it from scratch, the way Herdr's gallery
+installs layouts.
 
 ## What's here
 

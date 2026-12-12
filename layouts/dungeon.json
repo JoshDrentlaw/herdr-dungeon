@@ -4,6 +4,9 @@
     "name": "main",
     "version": "0.1.21"
   },
+  "title": "Dungeon",
+  "theme": "dungeon",
+  "ui_font": "Jersey 10",
   "options": {
     "pane_gaps": {
       "kind": "choice",
@@ -234,7 +237,6 @@
       ]
     }
   },
-  "title": "Dungeon",
   "toast": "dungeon-toast",
   "type": "row",
   "children": [

@@ -1,7 +1,8 @@
 #!/bin/bash
-# Links this repo into place: the mods, layout, theme and background into Herdr's config, and the
-# status line into ~/.claude. Anything already there that isn't our link is moved to a dated
-# backup folder first (outside the mods folder, so Herdr never loads a backup as a mod).
+# Links this repo into place: the mods (with the font), layout, theme and background into Herdr's config,
+# and the status line into ~/.claude, then names it in Claude Code's settings. Anything already there
+# that isn't our link is moved to a dated backup folder first (outside the mods folder, so Herdr never
+# loads a backup as a mod).
 set -euo pipefail
 repo="$(cd "$(dirname "$0")" && pwd)"
 herdr="${HERDR_CONFIG:-$HOME/.config/herdr-app}"
@@ -30,4 +31,14 @@ if [[ "$repo" != "$(cd "$herdr" 2>/dev/null && pwd)" ]]; then
 fi
 link statusline/statusline-command.sh "$HOME/.claude/statusline-command.sh"
 
-[[ -f "$herdr/fonts/Jersey10-Regular.ttf" ]] || echo "note    Jersey 10 isn't in $herdr/fonts: get it from fonts.google.com/specimen/Jersey+10"
+# Claude Code runs the status line only when its settings name it. Add it if there's none; never replace another.
+command -v jq >/dev/null || { echo "note    install jq: the status line needs it"; exit 0; }
+settings="$HOME/.claude/settings.json" want='bash ~/.claude/statusline-command.sh'
+have="$(jq -r '.statusLine.command // empty' "$settings" 2>/dev/null || true)"
+if [[ -z "$have" ]]; then
+  [[ -f "$settings" ]] || echo '{}' > "$settings"
+  jq --arg c "$want" '.statusLine = {type: "command", command: $c}' "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
+  echo "set     statusLine in $settings"
+elif [[ "$have" != *statusline-command.sh* ]]; then
+  echo "note    $settings already has a status line ($have): set \"statusLine.command\" to \"$want\" to use the theme's"
+else echo "ok      statusLine in $settings"; fi
