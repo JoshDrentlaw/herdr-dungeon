@@ -1,4 +1,5 @@
 // Supplies: how full each torch/ration is for the share of a usage limit left, and when a row warns.
+import fs from "fs";
 const m = await import(process.env.MOD ?? new URL("../mods/dungeon-side/supplies.js", import.meta.url).pathname);
 const torches = m.SUPPLIES.find(s => s.id === "torches"), rations = m.SUPPLIES.find(s => s.id === "rations");
 const same = (a, b) => JSON.stringify(a.map(x => Math.round(x * 100) / 100)) === JSON.stringify(b);
@@ -16,6 +17,13 @@ const cases = [
   ["empty: out", m.warning(torches, 0) === "torches out"],
   ["last day's ration: hardtack", m.warning(rations, 14) === "down to hardtack"],
   ["two days left: fine", m.warning(rations, 29) === null],
+  ["full torch is lit", m.iconFor(torches, 1).endsWith("/torch-lit.svg")],
+  ["half torch still lit", m.iconFor(torches, 0.5).endsWith("/torch-lit.svg")],
+  ["stub torch is low", m.iconFor(torches, 0.2).endsWith("/torch-low.svg")],
+  ["burnt torch is out", m.iconFor(torches, 0).endsWith("/torch-out.svg")],
+  ["eaten ration is empty", m.iconFor(rations, 0).endsWith("/ration-empty.svg")],
+  ["every icon file exists", m.SUPPLIES.every(s => [1, 0.2, 0].every(f =>
+    fs.existsSync(new URL(`../${m.iconFor(s, f)}`, import.meta.url))))],
 ];
 const bad = cases.filter(([, ok]) => !ok);
 for (const [name] of bad) console.log(`FAIL ${name}`);

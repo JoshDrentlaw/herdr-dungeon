@@ -4,9 +4,9 @@
 // restocked at the long rest. Fable's weekly limit would be diamonds, but Claude Code doesn't pass it to
 // the status line yet.
 export const SUPPLIES = [
-  { id: "torches", name: "Torches", count: 5, used: "slots", reset: "rest", rest: "short rest", limit: "5-hour",
+  { id: "torches", name: "Torches", icon: "torch", stages: ["lit", "low", "out"], count: 5, used: "slots", reset: "rest", rest: "short rest", limit: "5-hour",
     low: "guttering", out: "torches out" },
-  { id: "rations", name: "Rations", count: 7, used: "dice", reset: "longRest", rest: "long rest", limit: "weekly",
+  { id: "rations", name: "Rations", icon: "ration", stages: ["full", "half", "empty"], count: 7, used: "dice", reset: "longRest", rest: "long rest", limit: "weekly",
     low: "down to hardtack", out: "rations gone" },
 ];
 
@@ -19,3 +19,7 @@ export const fills = (pct, count) => {
 
 // The warning a supply row shows, or null while there's plenty: low once only the last item is left.
 export const warning = (s, pct) => pct <= 0 ? s.out : pct <= 100 / s.count ? s.low : null;
+
+// The picture for an item that's this full: whole from half up, then a stub (low torch, half-eaten ration)
+// until it's gone. mods/dungeon-side/supplies/<icon>-<stage>.svg.
+export const iconFor = (s, f) => `mods/dungeon-side/supplies/${s.icon}-${s.stages[f >= 0.5 ? 0 : f > 0 ? 1 : 2]}.svg`;

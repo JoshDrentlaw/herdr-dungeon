@@ -5,7 +5,7 @@ import { AgentList } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { coins, coinText } from "./party.js";
-import { SUPPLIES, fills, warning } from "./supplies.js";
+import { SUPPLIES, fills, warning, iconFor } from "./supplies.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -73,13 +73,7 @@ export default class SheetSide extends View {
     const gold = files.reduce((sum, f) => sum + (Number(f?.cost) || 0), 0);
     const supplies = SUPPLIES.map(s => ({ ...s, ...left(s.used, s.reset) }));
     const tip = s => `${s.name}: ${Math.round(s.pct)}% of the ${s.limit} limit left${s.at ? ` · ${s.rest} in ${until(s.at)}` : ""}`;
-    // ponytail: drawn pixel stand-ins until the torch and ration art arrives.
-    const torch = f => v_flex().w(7).h(14).flex_none().items_center().justify_end()
-      .child(f > 0 ? div().size(f >= 0.5 ? 5 : 3).rounded(1).bg(t.accent) : div().h(5))
-      .child(div().w(2).h(8).bg(f > 0 ? "#8b5a2b" : t.dim));
-    const ration = f => div().relative().w(9).h(8).flex_none().rounded(2).border(1).border_color("#c9a66b")
-      .child(div().absolute().left(0).top(0).bottom(0).w(7 * f).bg("#c9a66b"));
-    const glyph = (s, f) => s.id === "torches" ? torch(f) : ration(f);
+    const glyph = (s, f) => image(iconFor(s, f)).w(s.id === "torches" ? 8 : 10).h(s.id === "torches" ? 14 : 10).flex_none();
     if (narrow) return v_flex().id("treasury").size_full().items_center().justify_center().gap(6)
       .children(supplies.map(s => {
         const fs = fills(s.pct, s.count), n = fs.filter(f => f > 0).length;
