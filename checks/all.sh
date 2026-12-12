@@ -1,9 +1,10 @@
 #!/bin/bash
 # Runs every check; stops at the first failure.
-set -e
+set -eo pipefail
 cd "$(dirname "$0")"
 bash party-sync.sh
 node names-check.mjs | tail -1
 node portrait-check.mjs | tail -1
 node quest-check.mjs | tail -1
+node coins-check.mjs | tail -1
 bash spell-check.sh

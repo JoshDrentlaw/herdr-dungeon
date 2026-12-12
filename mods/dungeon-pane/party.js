@@ -46,6 +46,16 @@ const NAMES = {
     "Iolanthe", "Lucan", "Elara", "Benedict", "Aurelia", "Valen", "Caelum", "Oriel", "Sunniva", "Zadkiel", "Amara", "Bright"],
 };
 export const nameOf = address => { if (classOf(address) === "Cleric") return "House"; const names = NAMES[raceOf(address)]; return names[hash(`${address}#name`) % names.length]; };
+// Coins at D&D's own exchange rates (10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp), with 1 gp = $1.
+// Electrum (1 ep = 5 sp) is left out, as most tables do. $63.69 -> 6 pp, 3 gp, 6 sp, 9 cp.
+export const COINS = [["pp", 1000, "#e5e4e2"], ["gp", 100, "#ffd700"], ["sp", 10, "#c0c0c8"], ["cp", 1, "#d2804a"]];
+export const coins = dollars => {
+  let cp = Math.round((Number(dollars) || 0) * 100);
+  const out = COINS.map(([unit, size, color]) => { const n = Math.floor(cp / size); cp -= n * size; return { n, unit, color }; }).filter(c => c.n > 0);
+  return out.length ? out : [{ n: 0, unit: "cp", color: COINS[3][2] }];
+};
+export const coinText = dollars => coins(dollars).map(c => `${c.n} ${c.unit}`).join(" ");
+
 // Followers: the hc helpers a session starts (its child terminals). Each class calls them something else;
 // Claude's own subagents are summons instead, and show in the sheet's spellbook.
 export const FOLLOWERS = { Wizard: "apprentice", Artificer: "construct", Fighter: "shieldbearer", Rogue: "lookout",

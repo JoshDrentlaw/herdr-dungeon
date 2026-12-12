@@ -5,7 +5,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, spaces, shared, home, theme, layoutOptions } from "herdr";
-import { CLASS_COLORS, classOf, raceOf, nameOf } from "./party.js";
+import { CLASS_COLORS, classOf, raceOf, nameOf, coins } from "./party.js";
 import { portraitOf, layerPath, SIZE, SCALE } from "./portrait.js";
 
 // Same as dungeon-files: Jersey 10 gets hard to read below MIN px, so smaller text uses Geist.
@@ -98,7 +98,7 @@ export default class Sheet extends View {
             .child(div().w_full().h(10).p(1).border(1).border_color(t.border).bg(t.canvas)
               .when(pct > 0, el => el.child(div().h_full().w(`${pct}%`).bg(t.ansi10)))))
           .child(h_flex().gap(6)
-            .child(box("GOLD", word(`${(Number(xp.cost) || 0).toFixed(2)} gp`, t.ansi3)))
+            .child(box("GOLD", ...coins(xp.cost).map(c => word(`${c.n} ${c.unit}`, c.color))))
             .child(box("DAMAGE", word(`+${xp.add ?? 0}`, t.ansi2), word(`−${xp.del ?? 0}`, t.ansi1))))
           .child(h_flex().gap(6)
             .child(box("LOOT", ...(xp.staged || xp.modified || xp.untracked

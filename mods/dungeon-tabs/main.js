@@ -215,7 +215,9 @@ export default class Tabs extends View {
       const switching = this.space !== undefined;
       this.space = space.id;
       this.pending = null;
-      const want = enabled.includes(stored) ? stored : null;
+      // Dungeon: a space you've never picked a panel in (a new session's space) opens the sheet;
+      // one where you closed it (stored null) stays closed.
+      const want = stored === undefined ? "charsheet" : enabled.includes(stored) ? stored : null;
       if (switching && want !== now) {
         this.showPanel(want, cx);
         return;

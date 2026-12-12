@@ -20,10 +20,14 @@ link() { # link <repo path> <target>
   echo "linked  $dst"
 }
 
-for m in "$repo"/mods/*/; do m="$(basename "$m")"; link "mods/$m" "$herdr/mods/$m"; done
-link layouts/dungeon.json "$herdr/layouts/dungeon.json"
-link themes/dungeon.json "$herdr/themes/dungeon.json"
-link backgrounds/stone2.png "$herdr/backgrounds/stone2.png"
+# Cloned straight into Herdr's config folder (best for editing: Herdr's live reload doesn't follow
+# symlinks), the theme is already in place and only the status line needs linking.
+if [[ "$repo" != "$(cd "$herdr" 2>/dev/null && pwd)" ]]; then
+  for m in "$repo"/mods/dungeon-*/; do m="$(basename "$m")"; link "mods/$m" "$herdr/mods/$m"; done
+  link layouts/dungeon.json "$herdr/layouts/dungeon.json"
+  link themes/dungeon.json "$herdr/themes/dungeon.json"
+  link backgrounds/stone2.png "$herdr/backgrounds/stone2.png"
+fi
 link statusline/statusline-command.sh "$HOME/.claude/statusline-command.sh"
 
 [[ -f "$herdr/fonts/Jersey10-Regular.ttf" ]] || echo "note    Jersey 10 isn't in $herdr/fonts: get it from fonts.google.com/specimen/Jersey+10"

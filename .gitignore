@@ -1,3 +1,29 @@
+# This repo lives in Herdr's config folder (~/.config/herdr-app), so Herdr's live reload sees every edit.
+# Ignore everything, then track only the theme's own files.
+/*
+!/.gitignore
+!/README.md
+!/install.sh
+!/checks/
+!/docs/
+!/statusline/
+
+!/mods/
+/mods/*
+!/mods/dungeon-*/
+
+!/layouts/
+/layouts/*
+!/layouts/dungeon.json
+
+!/themes/
+/themes/*
+!/themes/dungeon.json
+
+!/backgrounds/
+/backgrounds/*
+!/backgrounds/stone2.png
+
 # Herdr regenerates these typings in every mod.
 gpui-kit.d.ts
 herdr.d.ts

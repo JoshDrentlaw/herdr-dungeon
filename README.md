@@ -25,7 +25,8 @@ Select a session and its sheet opens beside it:
 - **A hi-res portrait.** It's built in layers on a 64×64 grid: race body, class outfit, and random extras
   rolled per character (capes, pets, wings, scars, beards, hats, a second item in hand).
 - **Level and XP.** XP is how full the session's context window is. Each compaction is a level gained.
-- **Gold** is what the session has cost, and **Damage** is lines added and removed.
+- **Gold** is what the session has cost, counted out in D&D coins at their real exchange rates
+  (1 gp = $1, so $63.69 is 6 pp 3 gp 6 sp 9 cp). **Damage** is lines added and removed.
 - **Loot** is the uncommitted work in its checkout (staged, modified, untracked).
 - **Spellbook:** every skill the session cast (`/orient ×3`) and every subagent it summoned, counted
   from its transcript.
@@ -107,6 +108,18 @@ The sheet's XP, gold, damage, loot and spellbook come from the included Claude C
 
 ## Editing
 
-`party.js` (classes, races, names, followers) is copied into five mods because Herdr mods can't share
-files. Edit `mods/dungeon-side/party.js`, copy it to the other four, and run `checks/party-sync.sh`.
-After editing a mod, `herdr-app check ~/.config/herdr-app/mods/<mod>` reloads it.
+Herdr reloads a mod live when its files change, but it doesn't follow symlinks, so a symlinked install
+only picks up edits after a restart. To hack on the theme, make Herdr's config folder the clone instead:
+
+```sh
+cd ~/.config/herdr-app
+git init -b main && git remote add origin https://github.com/JoshDrentlaw/herdr-dungeon
+git fetch origin && git reset origin/main   # keeps your other config files; .gitignore tracks only the theme
+git checkout -- .                           # writes the theme's files
+./install.sh                                # links just the status line
+```
+
+`party.js` (classes, races, names, followers, coins) is copied into five mods because Herdr mods can't
+share files. Edit `mods/dungeon-side/party.js`, copy it to the other four, and run `checks/party-sync.sh`.
+`herdr-app check ~/.config/herdr-app/mods/<mod>` test-loads a mod in a hidden window, which catches load
+and render errors; it doesn't reload the running app.

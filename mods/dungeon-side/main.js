@@ -4,6 +4,7 @@ import { agents, checking, keys, layout, openOverlay, props, run, shared, spaces
 import { AgentList } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
+import { coins, coinText } from "./party.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -77,10 +78,11 @@ export default class SheetSide extends View {
     const tip = r => `${r.name}: ${Math.round(r.pct)}% of the ${r.limit} limit left${r.at ? ` · ${r.rest.toLowerCase()} in ${until(r.at)}` : ""}`;
     const pips = (r, size) => [0, 1, 2, 3, 4].map(k => div().size(size).flex_none().border(1).border_color(r.color).when(r.pct > k * 20, el => el.bg(r.color)));
     if (narrow) return v_flex().id("treasury").size_full().items_center().justify_center().gap(6)
-      .children(rests.map(r => v_flex().id(`treasury-${r.id}`).gap(2).items_center().tooltip(`${tip(r)} · ${gold.toFixed(2)} gp spent`).children(pips(r, 7))));
+      .children(rests.map(r => v_flex().id(`treasury-${r.id}`).gap(2).items_center().tooltip(`${tip(r)} · ${coinText(gold)} spent`).children(pips(r, 7))));
     return v_flex().id("treasury").size_full().px(16).justify_center().gap(5).border_b(1).border_color(t.border).text_size(L() * 11.5)
       .child(h_flex().items_center().text_color(t.dim).font_medium().child("Treasury").child(div().flex_1())
-        .child(div().text_color(t.ansi3).tooltip("Spent by the open sessions").child(`${gold.toFixed(2)} gp`)))
+        .child(h_flex().gap(4).tooltip(`Spent by the open sessions ($${gold.toFixed(2)}; 1 gp = $1)`)
+          .children(coins(gold).map(c => div().text_color(c.color).child(`${c.n} ${c.unit}`)))))
       .children(rests.map(r => h_flex().id(`treasury-${r.id}`).gap(3).items_center().tooltip(tip(r)).children(pips(r, 10))
         .child(div().flex_1())
         .child(div().text_color(t.dim).child(r.at ? `${r.rest.toLowerCase()} in ${until(r.at)}` : r.rest.toLowerCase()))));
