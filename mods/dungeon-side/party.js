@@ -63,6 +63,30 @@ export const rollHero = (roster, rand = Math.random) => {
   const free = NAMES[race].filter(n => !taken.has(n));
   return { cls, race, name: pick(free.length ? free : NAMES[race]), seed: `h${Date.now().toString(36)}${Math.floor(rand() * 1e9).toString(36)}` };
 };
+// One scan's worth of changes to the roster, applied to the latest copy in one step (so a Become… that
+// landed while the scan waited on hc isn't undone): sessions that ended let go of their heroes, and each
+// session the scan saw (address -> its terminal's created_ms) gets a hero if it has none. A terminal
+// started before heroes were kept (`since`) is saved as it already looked; a newer one rolls a fresh hero.
+export const settle = (saved, live, borns, now = Date.now()) => {
+  const heroes = JSON.parse(JSON.stringify(saved ?? { since: now, roster: {}, worn: {} }));
+  for (const address of Object.keys(heroes.worn)) if (!live.has(address)) delete heroes.worn[address];
+  for (const [address, born] of Object.entries(borns)) {
+    if (heroes.worn[address]?.born === born) continue;
+    const hero = born < heroes.since ? heroFromAddress(address) : rollHero(heroes.roster);
+    heroes.roster[hero.seed] = hero;
+    heroes.worn[address] = { id: hero.seed, born };
+  }
+  return heroes;
+};
+// Heroes no session is wearing, for the Become… menu, by name.
+export const freeHeroes = heroes => {
+  const worn = new Set(Object.values(heroes?.worn ?? {}).map(w => w.id));
+  return Object.values(heroes?.roster ?? {}).filter(h => !worn.has(h.seed)).sort((a, b) => a.name.localeCompare(b.name));
+};
+// A session puts on a hero (a free one or a fresh roll); the one it wore stays on the roster, free.
+export const wear = (heroes, address, hero) => !heroes?.worn?.[address] ? heroes : {
+  ...heroes, roster: { ...heroes.roster, [hero.seed]: hero }, worn: { ...heroes.worn, [address]: { ...heroes.worn[address], id: hero.seed } },
+};
 // Coins at D&D's own exchange rates (10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp), with 1 gp = $1.
 // Electrum (1 ep = 5 sp) is left out, as most tables do. $63.69 -> 6 pp, 3 gp, 6 sp, 9 cp.
 export const COINS = [["pp", 1000, "#e5e4e2"], ["gp", 100, "#ffd700"], ["sp", 10, "#c0c0c8"], ["cp", 1, "#d2804a"]];

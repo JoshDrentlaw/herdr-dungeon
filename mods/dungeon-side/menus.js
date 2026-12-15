@@ -3,6 +3,7 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { appHome, closeOverlay, exec, home, keys, machines, openOverlay, panes, props, readTextFile, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import { L } from "./sidebar.js";
+import { CLASS_COLORS, freeHeroes, rollHero, wear } from "./party.js";
 
 // The MOSS items (MOSS worktree, Review PR, worktree down) need a work setup that isn't part of this theme:
 // the moss-worktree mod and ~/dev/docker/bin/worktree. Without them, Herdr's own worktree items stay.
@@ -68,6 +69,7 @@ export class SidebarMenu {
     this.colors = false;
     this.focus = cx.focus_handle();
     this.focus.focus();
+    if (options.menu === "become") { this.scroll = ScrollHandle.new(); return; }
     if (options.menu !== "space") {
       this.scroll = ScrollHandle.new();
       cx.spawn(async cx => {
@@ -166,6 +168,22 @@ export class SidebarMenu {
     ];
   }
 
+  // Become…: a party row's session puts on another hero from the roster, or a fresh roll. The hero it
+  // wore goes back on the roster for any session to wear. House is always the Cleric, so he can't.
+  become(t) {
+    const close = () => closeOverlay(props().overlay), address = this.options.address;
+    const put = hero => { close(); setShared("dungeon.heroes", wear(shared("dungeon.heroes"), address, hero)); };
+    const heroes = shared("dungeon.heroes");
+    if (!heroes?.worn?.[address]) return [{ label: "No hero to trade yet", icon: "x", action: close }];
+    return [
+      { label: "Roll a new hero", icon: "plus", action: () => put(rollHero(shared("dungeon.heroes")?.roster)) },
+      ...freeHeroes(heroes).map((h, i) => ({
+        label: `${h.name} the ${h.race} ${h.cls}`, separated: i === 0, action: () => put(h),
+        pic: svg(`mods/dungeon-side/classes/${h.cls.toLowerCase()}.svg`).size(14).flex_none().text_color(t[CLASS_COLORS[h.cls]] ?? t.foreground),
+      })),
+    ];
+  }
+
   chooseColor(token) {
     const id = this.options.space;
     if (spaces().some(s => s.id === id)) setShared("space.colors", { ...(shared("space.colors") ?? {}), [id]: token });
@@ -173,7 +191,7 @@ export class SidebarMenu {
   }
 
   render(t) {
-    const menu = this.options.menu === "space" ? this.spaceItems() : this.machines();
+    const menu = this.options.menu === "space" ? this.spaceItems() : this.options.menu === "become" ? this.become(t) : this.machines();
     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(L() *12.8)
       .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))
@@ -205,7 +223,7 @@ export class SidebarMenu {
             item.action();
             cx.notify();
           })
-          .child(icon(item.icon, 14).text_color(t.muted))
+          .child(item.pic ?? icon(item.icon, 14).text_color(t.muted))
           .child(div().flex_1().truncate().child(item.label))
           .when(Boolean(item.hint), el => el.child(div().flex_none().text_size(L() *11).text_color(t.dim).child(item.hint)))
           .when(item.checked, el => el.child(icon("check", 14)))

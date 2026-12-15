@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
+import { agents, terminals, panes, focused, spaces, hc, openOverlay, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
 import { L } from "./sidebar.js";
 import { CLASS_COLORS, classOf, raceOf, nameOf, followerOf } from "./party.js";
 import { questsFor } from "./quests.js";
@@ -245,6 +245,7 @@ export class AgentList {
         cx.notify();
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
+      .on_mouse_down("right", () => openOverlay({ mod: "dungeon-side", kind: "popup", width: 260, height: 320, props: { menu: "become", address: a.address } }))
       .child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
         .when(members.length > 0 && !forced, icon => icon.on_click(toggle)))
       .child(v_flex().flex_1().min_w(0).gap(1).child(line1).child(line2));

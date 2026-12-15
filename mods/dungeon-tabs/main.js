@@ -1,7 +1,7 @@
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, home, appHome, hc, readTextFile, spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
-import { CLASS_COLORS, classOf, nameOf, crabOf, heroFromAddress, rollHero } from "./party.js";
+import { CLASS_COLORS, classOf, nameOf, crabOf, settle } from "./party.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
 // "+" opens moss-menu (a work copy of Herdr's new-menu) where it's installed, Herdr's own new-menu elsewhere.
@@ -94,11 +94,8 @@ export default class Tabs extends View {
   // ponytail: one hc get + file read per agent every 10s (plus a pgrep for wrapped agents); old pid files are never cleaned (27 bytes each).
   async scout(cx) {
     const xp = {}, classes = {};
-    // Heroes (see party.js): each agent wears one. A terminal started before heroes were kept (`since`) is
-    // saved as it already looks; a newer one rolls a fresh hero. `born` tells a reused address from its old owner.
-    const saved = shared("dungeon.heroes"), heroes = JSON.parse(JSON.stringify(saved ?? { since: Date.now(), roster: {}, worn: {} }));
-    const live = new Set(terminals().filter(t => t.state === "live").map(t => t.address));
-    for (const address of Object.keys(heroes.worn)) if (!live.has(address)) delete heroes.worn[address];
+    // Heroes (see party.js settle): each agent's terminal's created_ms, which tells a reused address from its old owner.
+    const borns = {};
     for (const a of agents()) {
       let fg = null, born = null;
       try { const t = JSON.parse((await hc(["get", a.address, "--json"]))?.stdout ?? ""); fg = t.foreground; born = t.created_ms; } catch {}
@@ -112,12 +109,10 @@ export default class Tabs extends View {
       }
       if (file) xp[a.address] = file;
       if (CLERIC.test((fg.argv ?? []).join(" ")) || file?.agent === "house") classes[a.address] = "Cleric";
-      else if (heroes.worn[a.address]?.born !== born) {
-        const hero = born < heroes.since ? heroFromAddress(a.address) : rollHero(heroes.roster);
-        heroes.roster[hero.seed] = hero;
-        heroes.worn[a.address] = { id: hero.seed, born };
-      }
+      else if (born != null) borns[a.address] = born;
     }
+    const saved = shared("dungeon.heroes");
+    const heroes = settle(saved, new Set(terminals().filter(t => t.state === "live").map(t => t.address)), borns);
     if (!checking() && JSON.stringify(heroes) !== JSON.stringify(saved)) setShared("dungeon.heroes", heroes);
     // The Sheet panel (dungeon-sheet) reads the same data.
     if (JSON.stringify(xp) !== JSON.stringify(this.xp)) { this.xp = xp; cx.notify(); if (!checking()) setShared("dungeon.xp", xp); }

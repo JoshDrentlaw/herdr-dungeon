@@ -33,6 +33,27 @@ const cases = [
   ["a roll still names when every name is taken", m.NAMES.Gnome.includes(m.rollHero(takenAll, seq([0, gnome, 0, 0.5])).name)],
   ["rolls get distinct seeds", new Set(Array.from({ length: 50 }, () => m.rollHero({}).seed)).size === 50],
   ["a roll never makes a Cleric", Array.from({ length: 200 }, () => m.rollHero({}).cls).every(c => c !== "Cleric")],
+  ...(() => {
+    // settle: one scan applied to the roster. t1 is older than `since`, t2 is new, t3 ended, t4's address was reused.
+    const before = { since: 100, roster: { o: { cls: "Bard", race: "Elf", name: "Old", seed: "o" }, r: { cls: "Monk", race: "Orc", name: "Reused", seed: "r" } },
+      worn: { t3: { id: "o", born: 10 }, t4: { id: "r", born: 20 } } };
+    const after = m.settle(before, new Set(["t1", "t2", "t4"]), { t1: 50, t2: 150, t4: 160 });
+    const me = m.heroFromAddress("t1"), t2 = after.worn.t2.id, beforeKeys = Object.keys(before.worn).join();
+    const free = m.freeHeroes(after).map(h => h.seed);
+    const worn = m.wear(after, "t2", before.roster.o);
+    return [
+      ["settle: an ended session lets go of its hero", !("t3" in after.worn) && free.includes("o")],
+      ["settle: an old terminal is saved as it looked", after.worn.t1.id === "t1" && after.roster.t1.name === me.name],
+      ["settle: a new terminal rolls a fresh hero", after.worn.t2.id.startsWith("h") && after.worn.t2.born === 150],
+      ["settle: a reused address gets a new hero", after.worn.t4.id !== "r" && free.includes("r")],
+      ["settle: leaves the copy it was given alone", beforeKeys === "t3,t4"],
+      ["free heroes skip the ones worn", !free.includes("t1") && !free.includes(t2)],
+      ["wear: puts the hero on", worn.worn.t2.id === "o" && worn.worn.t2.born === 150],
+      ["wear: the old hero stays on the roster, free", m.freeHeroes(worn).some(h => h.seed === t2) && !m.freeHeroes(worn).some(h => h.seed === "o")],
+      ["wear: a session with no hero is left alone", m.wear(after, "t9", before.roster.o) === after],
+      ["settle: a session it already knows keeps its hero", m.settle(after, new Set(["t1"]), { t1: 50 }).worn.t1.id === "t1"],
+    ];
+  })(),
 ];
 const bad = cases.filter(([, ok]) => !ok);
 for (const [name] of bad) console.log(`FAIL ${name}`);

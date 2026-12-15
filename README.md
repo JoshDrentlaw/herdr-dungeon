@@ -14,7 +14,8 @@ than "the third Claude tab", and the game words make the state of a dozen sessio
 
 Each new session rolls a **hero** at random: a **class**, a **race** and a **name**. Heroes are kept on a
 roster, so a session keeps its character through moves, restarts and `cd`, and a hero outlives the
-session that rolled it. There are
+session that rolled it. Right-click a party member and choose from **Become…** to have that session put on
+any hero nobody's wearing (or roll a new one); the hero it wore goes back on the roster. There are
 13 classes and 11 races (143 dressed sprites) and 24 names per race, all unique, so names stay a reliable
 handle ("I had that conversation with Thorgrim"). One class is reserved: **Dr. House** review sessions
 (`claude --agent house`) are always *House the Human Cleric*.
