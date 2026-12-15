@@ -8,4 +8,5 @@ node portrait-check.mjs | tail -1
 node quest-check.mjs | tail -1
 node coins-check.mjs | tail -1
 node supplies-check.mjs | tail -1
+node heroes-check.mjs | tail -1
 bash spell-check.sh

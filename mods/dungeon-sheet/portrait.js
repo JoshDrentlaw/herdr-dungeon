@@ -1,4 +1,4 @@
-import { hash, classOf, raceOf } from "./party.js";
+import { hash, classOf, raceOf, seedOf } from "./party.js";
 import P from "./portrait-data.js";
 
 export const SIZE = P.canvas * P.displayScale, SCALE = P.displayScale;
@@ -20,7 +20,7 @@ export const portraitOf = address => {
   const race = raceOf(address).toLowerCase(), cls = classOf(address).toLowerCase();
   const R = P.races[race], C = P.classes[cls];
   if (!R || !C) return null;
-  const r = rng(hash(`${address}#portrait`));
+  const r = rng(hash(`${seedOf(address)}#portrait`));
   let back = C.back, face = null, head = C.head;
   const hands = { ...C.hands };
   if (!back && r() < 0.45) back = pick(r, P.pools.back.filter(b => !(race === "fey" && b.startsWith("back-wings"))));

@@ -2,9 +2,12 @@
 // imports and symlinks across mod folders): after editing, cp this file over theirs.
 import { shared } from "herdr";
 
-// Dungeon: the party, shared by every dungeon mod. Each session rolls a class from its terminal
-// address, so it keeps the same class for as long as the terminal lives. Adding a class reshuffles
-// everyone once. Dr. House reviews are Clerics: dungeon-tabs spots them and shares "dungeon.classes".
+// Dungeon: the party, shared by every dungeon mod. A character is a hero on a roster, and a session
+// wears one: dungeon-tabs rolls a fresh hero at random for each new session and shares
+// "dungeon.heroes" = { roster: {id: {cls, race, name, seed}}, worn: {address: {id, born}} }. A hero
+// outlives its session, so any session can put one on again. Until a session wears a hero (and in
+// the checks) it shows the old roll from its terminal address. Dr. House reviews are Clerics:
+// dungeon-tabs spots them and shares "dungeon.classes".
 export const PARTY = ["Wizard", "Artificer", "Fighter", "Rogue", "Sorcerer", "Ranger", "Barbarian", "Druid", "Warlock", "Monk", "Paladin", "Bard"];
 // Each class's color, a theme ANSI slot so it follows the theme.
 export const CLASS_COLORS = {
@@ -13,15 +16,19 @@ export const CLASS_COLORS = {
 };
 export const hash = s => { let h = 0; for (const c of s ?? "") h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 const roll = address => PARTY[hash(address) % PARTY.length];
-export const classOf = address => shared("dungeon.classes")?.[address] ?? roll(address);
+const heroOf = address => { const h = shared("dungeon.heroes"); return h?.roster?.[h?.worn?.[address]?.id]; };
+export const classOf = address => shared("dungeon.classes")?.[address] ?? heroOf(address)?.cls ?? roll(address);
+// What the portrait's extras roll from: the hero's seed (a saved session's is its old address, so it looks the same).
+export const seedOf = address => heroOf(address)?.seed ?? address;
 
 // Race and name roll from the address too, each with its own salt so they don't move in step with the class.
 // Adding a race reshuffles races and names once. Human crabs are the plain <class>.svg; every other race
 // has <class>-<race>.svg, and the sheet portrait has a body for each.
 export const RACES = ["Human", "Elf", "Dwarf", "Halfling", "Gnome", "Dragonborn", "Orc", "Tiefling", "Goliath", "Aasimar", "Fey"];
 // The Cleric is only ever Dr. House (see classOf), so he doesn't roll: always House the Human Cleric.
-export const raceOf = address => classOf(address) === "Cleric" ? "Human" : RACES[hash(`${address}#race`) % RACES.length];
-const NAMES = {
+const oldRace = address => RACES[hash(`${address}#race`) % RACES.length];
+export const raceOf = address => classOf(address) === "Cleric" ? "Human" : heroOf(address)?.race ?? oldRace(address);
+export const NAMES = {
   Human: ["Rodric", "Alden", "Bram", "Edda", "Garrick", "Hollis", "Isolde", "Jory", "Kestrel", "Lenna", "Marten", "Nell",
     "Osric", "Perrin", "Quill", "Rowan", "Sabine", "Tamsin", "Ulric", "Wren", "Yorick", "Brannagh", "Corwin", "Maud"],
   Dragonborn: ["Vorrak", "Kaldris", "Thessa", "Rhazgar", "Saphyx", "Torvane", "Ixendra", "Bharrox", "Zalthir", "Kezzra", "Durnax", "Vyreth",
@@ -45,7 +52,17 @@ const NAMES = {
   Aasimar: ["Lumina", "Cassiel", "Auriel", "Solenne", "Theron", "Celestine", "Ariel", "Halcyon", "Seraph", "Gloria", "Dawnis", "Radiant",
     "Iolanthe", "Lucan", "Elara", "Benedict", "Aurelia", "Valen", "Caelum", "Oriel", "Sunniva", "Zadkiel", "Amara", "Bright"],
 };
-export const nameOf = address => { if (classOf(address) === "Cleric") return "House"; const names = NAMES[raceOf(address)]; return names[hash(`${address}#name`) % names.length]; };
+const oldName = (address, race) => NAMES[race][hash(`${address}#name`) % NAMES[race].length];
+export const nameOf = address => classOf(address) === "Cleric" ? "House" : heroOf(address)?.name ?? oldName(address, raceOf(address));
+// A session as it looked before heroes were kept, saved as a hero so nothing about it changes.
+export const heroFromAddress = address => { const race = oldRace(address); return { cls: roll(address), race, name: oldName(address, race), seed: address }; };
+// A fresh hero at random. Names already on the roster are skipped while the race has any left.
+export const rollHero = (roster, rand = Math.random) => {
+  const pick = list => list[Math.floor(rand() * list.length)];
+  const cls = pick(PARTY), race = pick(RACES), taken = new Set(Object.values(roster ?? {}).map(h => h.name));
+  const free = NAMES[race].filter(n => !taken.has(n));
+  return { cls, race, name: pick(free.length ? free : NAMES[race]), seed: `h${Date.now().toString(36)}${Math.floor(rand() * 1e9).toString(36)}` };
+};
 // Coins at D&D's own exchange rates (10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp), with 1 gp = $1.
 // Electrum (1 ep = 5 sp) is left out, as most tables do. $63.69 -> 6 pp, 3 gp, 6 sp, 9 cp.
 export const COINS = [["pp", 1000, "#e5e4e2"], ["gp", 100, "#ffd700"], ["sp", 10, "#c0c0c8"], ["cp", 1, "#d2804a"]];

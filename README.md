@@ -12,8 +12,9 @@ than "the third Claude tab", and the game words make the state of a dozen sessio
 
 ### A party that rolls itself
 
-Each session rolls a **class**, a **race** and a **name** from its terminal's address, so the same session
-keeps the same character through moves, restarts and `cd`. A new terminal is a new character. There are
+Each new session rolls a **hero** at random: a **class**, a **race** and a **name**. Heroes are kept on a
+roster, so a session keeps its character through moves, restarts and `cd`, and a hero outlives the
+session that rolled it. There are
 13 classes and 11 races (143 dressed sprites) and 24 names per race, all unique, so names stay a reliable
 handle ("I had that conversation with Thorgrim"). One class is reserved: **Dr. House** review sessions
 (`claude --agent house`) are always *House the Human Cleric*.
