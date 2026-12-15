@@ -107,7 +107,8 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
         | jq -Rnc '[inputs | capture("^(?<kind>\\S+) (?<name>.+)$")] | group_by([.kind, .name]) | map(.[0] + {n: length}) | sort_by(-.n)')
     # spellbook:end
     # The agent Claude was started as (`--agent house` = a Dr. House review, shown as a Cleric).
-    XP_AGENT=$(tr '\0' ' ' < "/proc/$XP_PID/cmdline" 2>/dev/null | grep -oE -- '--agent[= ][A-Za-z0-9_-]+' | head -1 | sed -E 's/^--agent[= ]//')
+    # ps, not /proc/<pid>/cmdline: macOS has no /proc.
+    XP_AGENT=$(ps -o args= -p "$XP_PID" 2>/dev/null | grep -oE -- '--agent[= ][A-Za-z0-9_-]+' | head -1 | sed -E 's/^--agent[= ]//')
     XP_DIR="$HOME/.config/herdr-app/data/dungeon-tabs/xp"
     # Plus the character sheet on the active card: race (model), gold (cost), damage (lines),
     # spell slots (5h limit, back on a short rest), hit dice (weekly limit, back on a long rest) and loot (git counts).
