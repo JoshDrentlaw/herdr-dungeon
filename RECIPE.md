@@ -68,7 +68,8 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   have their tab in another space offers *Move … here* (visiting row: a new space there) or *Bring … here*
   (a space: a new tab in it). The move parks the terminal (`terminal.park`) and relabels it
   (`herdr.space`/`herdr.tab`), so it keeps running.
-- **Names**: a session's `/rename` (the status line's `session_name`) renames its tab once per name.
+- **Names**: a session's `/rename` or `--name` (the transcript's last `custom-title` record, not Claude's
+  automatic `ai-title`) renames its tab once per name.
 - **Supplies** burn down: a torch at half or more is lit, below half it's a low flame, at zero a
   charred stick; rations go full, half-eaten, empty. Only a row on its last item speaks up, in red:
   *guttering* / *down to hardtack*, then *torches out* / *rations gone*. Hover shows the exact percent.

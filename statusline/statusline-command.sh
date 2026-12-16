@@ -95,6 +95,10 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
     XP_LOG=$(echo "$input" | jq -r '.transcript_path // empty')
     XP_N=0
     [ -f "$XP_LOG" ] && XP_N=$(grep -c '"subtype":"compact_boundary"' "$XP_LOG")
+    # The session's name, only if a person gave it one: /rename (or --name) writes a custom-title record;
+    # session_name also carries Claude's own ai-title, which shouldn't rename anything.
+    XP_NAME=""
+    [ -f "$XP_LOG" ] && XP_NAME=$(grep '^{"type":"custom-title"' "$XP_LOG" | tail -1 | jq -r '.customTitle // empty' 2>/dev/null)
     # spellbook:start. Spells cast this session: skills (Skill tool calls and typed /commands) and summons
     # (subagents), as [{kind, name, n}], most cast first. Built-in /commands aren't spells.
     # Each pattern is anchored to the real record: the same text also turns up in tool output, in the
@@ -111,11 +115,11 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
     XP_DIR="$HOME/.config/herdr-app/data/dungeon-tabs/xp"
     # Plus the character sheet on the active card: race (model), gold (cost), damage (lines),
     # spell slots (5h limit, back on a short rest), hit dice (weekly limit, back on a long rest), loot (git counts)
-    # and the /rename name (dungeon-tabs names the session's tab after it).
+    # and the /rename name, XP_NAME (dungeon-tabs names the session's tab after it).
     mkdir -p "$XP_DIR" && jq -cn --argjson pct "${PCT:-0}" --argjson compactions "${XP_N:-0}" --arg agent "$XP_AGENT" \
         --arg model "$MODEL" --argjson cost "${COST:-0}" --argjson add "${LINES_ADD:-0}" --argjson del "${LINES_DEL:-0}" \
         --arg slots "$FIVE_H" --arg rest "$FIVE_H_RESET" --arg dice "$WEEK" --arg longRest "$WEEK_RESET" --arg branch "$BRANCH" \
-        --argjson staged "${STAGED:-0}" --argjson modified "${MODIFIED:-0}" --argjson untracked "${UNTRACKED:-0}" --argjson spells "${SPELLS:-[]}" --arg name "$SESSION_NAME" \
+        --argjson staged "${STAGED:-0}" --argjson modified "${MODIFIED:-0}" --argjson untracked "${UNTRACKED:-0}" --argjson spells "${SPELLS:-[]}" --arg name "$XP_NAME" \
         '{$pct,$compactions,$agent,$model,$cost,$add,$del,slots:($slots|tonumber? // null),rest:($rest|tonumber? // null),dice:($dice|tonumber? // null),longRest:($longRest|tonumber? // null),$branch,$staged,$modified,$untracked,$spells,$name}' > "$XP_DIR/$XP_PID.tmp" \
         && mv "$XP_DIR/$XP_PID.tmp" "$XP_DIR/$XP_PID.json"
 fi
