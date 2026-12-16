@@ -58,9 +58,15 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   divider, every hero no session is wearing, then, below another, every hero other sessions wear, marked
   *trade · <their space>*. All by name, each with its class icon in its class color. Choosing a free one
   makes that session wear it and its old hero stays on the roster, free; choosing a worn one swaps the two
-  sessions' heroes. House can't trade. 13 classes ×
-  11 races, 24 names per race. One reserved character: a session started as `claude --agent house` is
-  always *House, the Human Cleric of Knowledge*.
+  sessions' heroes. Below those, *Bond <hero> to --agent <name>* for each file in `~/.claude/agents/`
+  (or *Unbond* once bonded). 13 classes × 11 races, 24 names per race.
+- **Bonds** (`dungeon.heroes.bonds`, agent → hero): a session started as `claude --agent <name>` (from its
+  command line, or the status line's export for a wrapped Claude) wears that agent's bonded hero. Several
+  can at once, numbered by start (*Morg*, *Morg II*). A bonded session's Become… only names its role, and
+  bonded heroes aren't offered to trade. A session can ask for a bond itself by labelling its terminal
+  `dungeon.bond=<agent>`: the next scan bonds the hero it wears and clears the label. The `/recruit` skill
+  (`skills/recruit/SKILL.md`, a Claude Code skill, not a mod) does that after writing the agent file. Built in: `house` → *House, the Human Cleric of Knowledge*
+  (the Cleric is never rolled).
 - **Agent status** shows on the party row's cast bar: *working* charges in orange, *done* is full green,
   *blocked* (needs you) pulses red and floats the row to the top, *idle* is grey. A session waiting only
   on a background task reads *on watch*.
@@ -102,14 +108,14 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   `layoutOptions()`, `openOverlay`, `run` (`space.close`, `tab.new`, `agent.focus` …).
 - Programs: `git` (reads toplevel, branch, status, diff, ahead/behind; the Changes panel's Commit button
   runs `git add -A` and `git commit`) and `hc` (`read`, `keys` to answer a toast's Yes/No, `get`, `label`
-  to pin and to move a session, `machine ls` / `add` / `rm` from the Realms menu, `exec pgrep`). No network.
+  to pin, to move a session and to clear a `dungeon.bond` request, `machine ls` / `add` / `rm` from the Realms menu, `exec pgrep`). No network.
 
 ## Watch out
 
 - **Copy more than `layouts/` and `mods/`.** The look also needs `themes/dungeon.json` (to `themes/`)
   and `backgrounds/stone2.png` (to `backgrounds/`), and the sheet needs the status line:
-  `statusline/statusline-command.sh` copied to `~/.claude/dungeon-statusline.sh`. The repo's
-  `install.sh` does all of it.
+  `statusline/statusline-command.sh` copied to `~/.claude/dungeon-statusline.sh`. The optional `/recruit`
+  skill goes to `~/.claude/skills/recruit/`. The repo's `install.sh` does all of it.
 - **The status line is part of the theme.** Without it in Claude Code's `settings.json`
   (`"statusLine": {"type": "command", "command": "bash ~/.claude/dungeon-statusline.sh"}`) the sheet and
   gold stay empty and the supplies always read full. It needs `jq`. Its agent detection reads `/proc` (Linux); elsewhere it

@@ -4,10 +4,12 @@ import { shared } from "herdr";
 
 // Dungeon: the party, shared by every dungeon mod. A character is a hero on a roster, and a session
 // wears one: dungeon-tabs rolls a fresh hero at random for each new session and shares
-// "dungeon.heroes" = { roster: {id: {cls, race, name, seed}}, worn: {address: {id, born}} }. A hero
-// outlives its session, so any session can put one on again. Until a session wears a hero (and in
-// the checks) it shows the old roll from its terminal address. Dr. House reviews are Clerics:
-// dungeon-tabs spots them and shares "dungeon.classes".
+// "dungeon.heroes" = { roster: {id: {cls, race, name, seed}}, worn: {address: {id, born, agent?}},
+// bonds: {agent: id} }. A hero outlives its session, so any session can put one on again. A bond ties a
+// hero to a Claude Code agent (`claude --agent morg`): every session started as that agent wears it, several
+// at once (Morg, Morg II…), so the hero is a role. House is the built-in bond: `--agent house` sessions are
+// House the Human Cleric. Until a session wears a hero (and in the checks) it shows the old roll from its
+// terminal address.
 export const PARTY = ["Wizard", "Artificer", "Fighter", "Rogue", "Sorcerer", "Ranger", "Barbarian", "Druid", "Warlock", "Monk", "Paladin", "Bard"];
 // Each class's color, a theme ANSI slot so it follows the theme.
 export const CLASS_COLORS = {
@@ -17,7 +19,7 @@ export const CLASS_COLORS = {
 export const hash = s => { let h = 0; for (const c of s ?? "") h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 const roll = address => PARTY[hash(address) % PARTY.length];
 const heroOf = address => { const h = shared("dungeon.heroes"); return h?.roster?.[h?.worn?.[address]?.id]; };
-export const classOf = address => shared("dungeon.classes")?.[address] ?? heroOf(address)?.cls ?? roll(address);
+export const classOf = address => heroOf(address)?.cls ?? roll(address);
 // What the portrait's extras roll from: the hero's seed (a saved session's is its old address, so it looks the same).
 export const seedOf = address => heroOf(address)?.seed ?? address;
 
@@ -25,9 +27,8 @@ export const seedOf = address => heroOf(address)?.seed ?? address;
 // Adding a race reshuffles races and names once. Human crabs are the plain <class>.svg; every other race
 // has <class>-<race>.svg, and the sheet portrait has a body for each.
 export const RACES = ["Human", "Elf", "Dwarf", "Halfling", "Gnome", "Dragonborn", "Orc", "Tiefling", "Goliath", "Aasimar", "Fey"];
-// The Cleric is only ever Dr. House (see classOf), so he doesn't roll: always House the Human Cleric.
 const oldRace = address => RACES[hash(`${address}#race`) % RACES.length];
-export const raceOf = address => classOf(address) === "Cleric" ? "Human" : heroOf(address)?.race ?? oldRace(address);
+export const raceOf = address => heroOf(address)?.race ?? oldRace(address);
 export const NAMES = {
   Human: ["Rodric", "Alden", "Bram", "Edda", "Garrick", "Hollis", "Isolde", "Jory", "Kestrel", "Lenna", "Marten", "Nell",
     "Osric", "Perrin", "Quill", "Rowan", "Sabine", "Tamsin", "Ulric", "Wren", "Yorick", "Brannagh", "Corwin", "Maud"],
@@ -53,7 +54,21 @@ export const NAMES = {
     "Iolanthe", "Lucan", "Elara", "Benedict", "Aurelia", "Valen", "Caelum", "Oriel", "Sunniva", "Zadkiel", "Amara", "Bright"],
 };
 const oldName = (address, race) => NAMES[race][hash(`${address}#name`) % NAMES[race].length];
-export const nameOf = address => classOf(address) === "Cleric" ? "House" : heroOf(address)?.name ?? oldName(address, raceOf(address));
+// Sessions sharing a bonded hero are numbered by start: Morg, Morg II, Morg III…
+const ORDINALS = ["", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"];
+export const nameOf = address => {
+  const h = shared("dungeon.heroes"), w = h?.worn?.[address], hero = h?.roster?.[w?.id];
+  if (!hero) return oldName(address, raceOf(address));
+  const n = Object.entries(h.worn).filter(([a, o]) => o.id === w.id && (o.born < w.born || (o.born === w.born && a < address))).length;
+  return hero.name + (ORDINALS[n] ?? ` ${n + 1}`);
+};
+// The agent a session's hero is bonded to (its role), or null.
+export const roleOf = address => {
+  const h = shared("dungeon.heroes"), id = h?.worn?.[address]?.id;
+  return id ? Object.keys(h.bonds ?? {}).find(a => h.bonds[a] === id) ?? null : null;
+};
+// The Cleric is reserved for House, the built-in bond: rolls never make one.
+export const HOUSE = { cls: "Cleric", race: "Human", name: "House", seed: "house" };
 // A session as it looked before heroes were kept, saved as a hero so nothing about it changes.
 export const heroFromAddress = address => { const race = oldRace(address); return { cls: roll(address), race, name: oldName(address, race), seed: address }; };
 // A fresh hero at random. Names already on the roster are skipped while the race has any left.
@@ -65,12 +80,17 @@ export const rollHero = (roster, rand = Math.random) => {
 };
 // One scan's worth of changes to the roster, applied to the latest copy in one step (so a Become… that
 // landed while the scan waited on hc isn't undone): sessions that ended let go of their heroes, and each
-// session the scan saw (address -> its terminal's created_ms) gets a hero if it has none. A terminal
+// session the scan saw (address -> its terminal's created_ms) gets a hero if it has none. A session
+// started as a bonded agent (agents: address -> agent name) wears that bond's hero. Otherwise a terminal
 // started before heroes were kept (`since`) is saved as it already looked; a newer one rolls a fresh hero.
-export const settle = (saved, live, borns, now = Date.now()) => {
+export const settle = (saved, live, borns, agents = {}, now = Date.now()) => {
   const heroes = JSON.parse(JSON.stringify(saved ?? { since: now, roster: {}, worn: {} }));
+  heroes.roster.house ??= HOUSE;
+  heroes.bonds = { house: "house", ...heroes.bonds };
   for (const address of Object.keys(heroes.worn)) if (!live.has(address)) delete heroes.worn[address];
   for (const [address, born] of Object.entries(borns)) {
+    const agent = agents[address], bond = agent && heroes.bonds[agent];
+    if (bond) { if (heroes.worn[address]?.id !== bond || heroes.worn[address].born !== born) heroes.worn[address] = { id: bond, born, agent }; continue; }
     if (heroes.worn[address]?.born === born) continue;
     const hero = born < heroes.since ? heroFromAddress(address) : rollHero(heroes.roster);
     heroes.roster[hero.seed] = hero;
@@ -88,11 +108,18 @@ export const wear = (heroes, address, hero) => {
   if (other) worn[other] = { ...heroes.worn[other], id: heroes.worn[address].id };
   return { ...heroes, roster: { ...heroes.roster, [hero.seed]: hero }, worn };
 };
-// Every hero but the session's own, free ones first, then worn ones, each by name; worn ones carry `by`,
-// the address wearing them.
+// Bonds a hero to an agent, replacing any bond either had; agent null unbonds the hero. Sessions already
+// wearing it keep it; the next session started as that agent wears it too.
+export const bond = (heroes, id, agent) => {
+  const bonds = Object.fromEntries(Object.entries(heroes?.bonds ?? {}).filter(([, h]) => h !== id));
+  return { ...heroes, bonds: agent ? { ...bonds, [agent]: id } : bonds };
+};
+// Every hero but the session's own and bonded ones (roles belong to their agents), free ones first, then
+// worn ones, each by name; worn ones carry `by`, the address wearing them.
 export const otherHeroes = (heroes, address) => {
   const by = Object.fromEntries(Object.entries(heroes?.worn ?? {}).map(([a, w]) => [w.id, a]));
-  return Object.values(heroes?.roster ?? {}).filter(h => by[h.seed] !== address).map(h => ({ ...h, by: by[h.seed] ?? null }))
+  const bonded = new Set(Object.values(heroes?.bonds ?? {}));
+  return Object.values(heroes?.roster ?? {}).filter(h => by[h.seed] !== address && !bonded.has(h.seed)).map(h => ({ ...h, by: by[h.seed] ?? null }))
     .sort((a, b) => (a.by ? 1 : 0) - (b.by ? 1 : 0) || a.name.localeCompare(b.name));
 };
 // Coins at D&D's own exchange rates (10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp), with 1 gp = $1.

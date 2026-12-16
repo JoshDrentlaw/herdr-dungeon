@@ -18,8 +18,14 @@ session that rolled it. Right-click a party member and choose from **Become…**
 any hero on the roster (or roll a new one). A free hero is simply put on, and the old one goes back on the
 roster; a hero another session wears is traded, so the two sessions swap. There are
 13 classes and 11 races (143 dressed sprites) and 24 names per race, all unique, so names stay a reliable
-handle ("I had that conversation with Thorgrim"). One class is reserved: **Dr. House** review sessions
-(`claude --agent house`) are always *House the Human Cleric*.
+handle ("I had that conversation with Thorgrim").
+
+**Bonds turn a hero into a role.** Like a session and want more of it? Run **`/recruit infra guy`** in it: the
+session writes itself up as a Claude Code agent (`~/.claude/agents/morg.md`, shown to you first) and bonds
+the hero it wears to it. (Or write the agent yourself and pick **Bond Morg to --agent morg** from Become….) From then on every
+`claude --agent morg` session wears Morg, several at once if you like (*Morg*, *Morg II*…), and roles
+aren't offered to other sessions to trade. One bond is built in: **Dr. House** review sessions
+(`claude --agent house`) are always *House the Human Cleric*, the one class rolls never make.
 
 ### The character sheet
 

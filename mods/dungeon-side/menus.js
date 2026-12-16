@@ -3,7 +3,7 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { appHome, closeOverlay, exec, home, keys, machines, openOverlay, panes, props, readTextFile, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import { L } from "./sidebar.js";
-import { CLASS_COLORS, nameOf, otherHeroes, rollHero, wear } from "./party.js";
+import { CLASS_COLORS, bond, nameOf, otherHeroes, rollHero, wear } from "./party.js";
 import { moveTerminal } from "./move.js";
 
 // The MOSS items (MOSS worktree, Review PR, worktree down) need a work setup that isn't part of this theme:
@@ -70,7 +70,20 @@ export class SidebarMenu {
     this.colors = false;
     this.focus = cx.focus_handle();
     this.focus.focus();
-    if (options.menu === "become") { this.scroll = ScrollHandle.new(); return; }
+    if (options.menu === "become") {
+      this.scroll = ScrollHandle.new();
+      // The agents a hero can bond to: user-level agent files (~/.claude/agents/<name>.md).
+      // ponytail: project-level .claude/agents aren't listed; add them if a bond to one is ever wanted.
+      this.agentFiles = [];
+      cx.spawn(async cx => {
+        try {
+          const r = await exec("sh", ["-c", 'ls "$HOME/.claude/agents"']);
+          this.agentFiles = r.stdout.split("\n").filter(f => f.endsWith(".md")).map(f => f.slice(0, -3));
+          cx.notify();
+        } catch {}
+      });
+      return;
+    }
     if (options.menu !== "space") {
       this.scroll = ScrollHandle.new();
       cx.spawn(async cx => {
@@ -175,13 +188,20 @@ export class SidebarMenu {
   }
 
   // Become…: a party row's session puts on another hero: a fresh roll, a free one from the roster, or one
-  // another session wears, which trades them (that session puts on this one's hero). House is always the
-  // Cleric, so he can't.
+  // another session wears, which trades them (that session puts on this one's hero). It can also bond the
+  // hero it wears to an agent, making the hero that agent's role. A session started as a bonded agent
+  // wears its role and can't trade.
   become(t) {
     const close = () => closeOverlay(props().overlay), address = this.options.address;
     const put = hero => { close(); setShared("dungeon.heroes", wear(shared("dungeon.heroes"), address, hero)); };
-    const heroes = shared("dungeon.heroes");
-    if (!heroes?.worn?.[address]) return [{ label: "No hero to trade yet", icon: "x", action: close }];
+    const heroes = shared("dungeon.heroes"), mine = heroes?.worn?.[address];
+    if (!mine) return [{ label: "No hero to trade yet", icon: "x", action: close }];
+    const hero = heroes.roster[mine.id], bondedTo = Object.keys(heroes.bonds ?? {}).find(a => heroes.bonds[a] === mine.id);
+    if (mine.agent && heroes.bonds?.[mine.agent] === mine.id) return [{ label: `${hero.name} is the --agent ${mine.agent} role`, icon: "x", action: close }];
+    const setBond = agent => { close(); setShared("dungeon.heroes", bond(shared("dungeon.heroes"), mine.id, agent)); };
+    const bonds = bondedTo
+      ? [{ label: `Unbond ${hero.name} from --agent ${bondedTo}`, icon: "x", separated: true, action: () => setBond(null) }]
+      : this.agentFiles.filter(a => !heroes.bonds?.[a]).map((a, i) => ({ label: `Bond ${hero.name} to --agent ${a}`, icon: "pin", separated: i === 0, action: () => setBond(a) }));
     const ps = panes(), sp = spaces();
     const where = by => { const tab = ps.find(p => p.terminal === by)?.tab; return sp.find(s => s.tabs?.some(x => x.id === tab))?.name ?? by; };
     return [
@@ -191,6 +211,7 @@ export class SidebarMenu {
         hint: h.by ? `trade · ${where(h.by)}` : "",
         pic: svg(`mods/dungeon-side/classes/${h.cls.toLowerCase()}.svg`).size(14).flex_none().text_color(t[CLASS_COLORS[h.cls]] ?? t.foreground),
       })),
+      ...bonds,
     ];
   }
 

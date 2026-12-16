@@ -1,6 +1,6 @@
 #!/bin/bash
 # Links this repo into place: the mods (with the font), layout, theme and background into Herdr's config,
-# and the status line into ~/.claude, then names it in Claude Code's settings. Anything already there
+# and the status line and the /recruit skill into ~/.claude, then names the status line in Claude Code's settings. Anything already there
 # that isn't our link is moved to a dated backup folder first (outside the mods folder, so Herdr never
 # loads a backup as a mod).
 set -euo pipefail
@@ -31,6 +31,8 @@ if [[ "$repo" != "$(cd "$herdr" 2>/dev/null && pwd)" ]]; then
 fi
 # Its own file name, so an existing ~/.claude/statusline-command.sh is never touched.
 link statusline/statusline-command.sh "$HOME/.claude/dungeon-statusline.sh"
+# /recruit: turns a session you like into a Claude Code agent and bonds its hero to it.
+link skills/recruit "$HOME/.claude/skills/recruit"
 
 # Claude Code runs the status line only when its settings name it. Add it if there's none; never replace another.
 command -v jq >/dev/null || { echo "note    install jq: the status line needs it"; exit 0; }

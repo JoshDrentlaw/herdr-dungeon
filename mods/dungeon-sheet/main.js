@@ -5,7 +5,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, spaces, shared, home, theme, layoutOptions } from "herdr";
-import { CLASS_COLORS, classOf, raceOf, nameOf, coins } from "./party.js";
+import { CLASS_COLORS, classOf, raceOf, nameOf, roleOf, coins } from "./party.js";
 import { portraitOf, layerPath, SIZE, SCALE } from "./portrait.js";
 
 // Same as dungeon-files: Jersey 10 gets hard to read below MIN px, so smaller text uses Geist.
@@ -61,7 +61,7 @@ export default class Sheet extends View {
     const tone = status === "watching" ? t.ansi6 : t[status] ?? t.border;
     const pct = Math.max(0, Math.min(100, Number(xp?.pct) || 0));
     const level = xp ? (Number(xp.compactions) || 0) + 1 : null;
-    const race = cls && raceOf(agent.address);
+    const race = cls && raceOf(agent.address), role = agent && roleOf(agent.address);
 
     const box = (title, ...values) => v_flex().flex_1().min_w(0).gap(2).p(6).border(2).border_color(t.border).bg(t.canvas)
       .child(div().map(T(10)).text_color(t.dim).child(title))
@@ -86,6 +86,8 @@ export default class Sheet extends View {
               .when(level !== null, el => el.child(word(`Lv ${level}`, t.foreground)))
               .when(Boolean(race), el => el.child(word(race, t.accent)))
               .child(div().min_w(0).truncate().text_color(cls ? t[CLASS_COLORS[cls]] : t.muted).child(cls === "Cleric" ? "Cleric of Knowledge" : cls ?? lead?.program?.name ?? "Terminal")))
+            // A bonded hero is a role: every `claude --agent <role>` session wears it.
+            .when(Boolean(role), el => el.child(div().map(T(11.5)).text_color(t.muted).child(`Role · --agent ${role}`)))
             .when(Boolean(agent), el => el.child(h_flex().gap(5).items_center().map(T(11.5))
               .child(word(STATUS_WORD[status] ?? status, status === "idle" ? t.dim : tone))
               .when(Boolean(agent.since), el => el.child(word(`· ⧗ ${age(Date.now() - agent.since)}`, t.dim)))))

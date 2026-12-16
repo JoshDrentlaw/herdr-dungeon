@@ -1,7 +1,7 @@
 // Every race has a name list, names are unique across lists, and rolls spread across races.
 globalThis.__shared = {};
 const src = (await import("fs")).readFileSync(process.env.MOD ?? new URL("../mods/dungeon-side/party.js", import.meta.url).pathname, "utf8")
-  .replace('import { shared } from "herdr";', "const shared = k => k === 'dungeon.classes' ? { 'host/house': 'Cleric' } : undefined;");
+  .replace('import { shared } from "herdr";', "const shared = k => k === 'dungeon.heroes' ? { roster: { house: { cls: 'Cleric', race: 'Human', name: 'House', seed: 'house' } }, worn: { 'host/house': { id: 'house', born: 1 } } } : undefined;");
 const m = await import("data:text/javascript," + encodeURIComponent(src));
 const all = m.RACES.flatMap(r => { if (!m.RACES.includes(r)) throw r; return []; });
 const seen = new Map(), counts = {};
@@ -18,7 +18,7 @@ for (const r of m.RACES) if (!lists.some(l => l[1] === r)) throw new Error(`no n
 const dup = names.filter((n, i) => names.indexOf(n) !== i);
 if (dup.length) throw new Error(`duplicate names: ${dup}`);
 console.log(names.length, "names, all unique");
-// Dr. House (the only Cleric) never rolls: always House the Human Cleric, with the plain Human cleric crab.
+// Dr. House (the only Cleric, worn through his built-in bond) is House the Human Cleric, with the plain Human cleric crab.
 if (m.classOf("host/house") !== "Cleric" || m.raceOf("host/house") !== "Human" || m.nameOf("host/house") !== "House"
   || !m.crabOf("host/house").endsWith("/cleric.svg")) throw new Error(`House rolled: ${m.raceOf("host/house")} ${m.nameOf("host/house")} ${m.crabOf("host/house")}`);
 console.log("House:", m.nameOf("host/house"), m.raceOf("host/house"), m.classOf("host/house"));

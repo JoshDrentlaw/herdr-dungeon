@@ -1,7 +1,7 @@
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, home, appHome, hc, readTextFile, spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
-import { CLASS_COLORS, classOf, nameOf, crabOf, settle } from "./party.js";
+import { CLASS_COLORS, bond, classOf, nameOf, crabOf, settle } from "./party.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
 // "+" opens moss-menu (a work copy of Herdr's new-menu) where it's installed, Herdr's own new-menu elsewhere.
@@ -20,9 +20,9 @@ const WAITING = /still running/i;
 const folder = cwd => { if (!cwd) return ""; const h = home(); return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd; };
 const age = ms => { const m = Math.floor(ms / 60000); return m < 1 ? "<1m" : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`; };
 
-// Dungeon: Dr. House reviews (`claude --agent house`) are Clerics. scout() spots them from the
-// command line and shares the overrides as "dungeon.classes", which party.js's classOf reads.
-const CLERIC = /--agent[= ]house(\s|$)/;
+// Dungeon: the agent a session was started as (`claude --agent house`), from its command line or, for a
+// wrapped Claude, the status line's export. A bonded agent's sessions wear its hero (party.js settle).
+const AGENT = /--agent[= ]([A-Za-z0-9_-]+)/;
 const SLAB = "#120d0acc";
 
 // A tab Herdr named (unnamed, or after its program) follows its agent's live
@@ -93,12 +93,15 @@ export default class Tabs extends View {
 
   // ponytail: one hc get + file read per agent every 10s (plus a pgrep for wrapped agents); old pid files are never cleaned (27 bytes each).
   async scout(cx) {
-    const xp = {}, classes = {};
+    const xp = {}, agentOf = {};
     // Heroes (see party.js settle): each agent's terminal's created_ms, which tells a reused address from its old owner.
     const borns = {};
+    // /recruit asks for a bond by labelling its own terminal dungeon.bond=<agent>: the hero that session
+    // wears is bonded to that agent, then the label is cleared.
+    const asks = {};
     for (const a of agents()) {
       let fg = null, born = null;
-      try { const t = JSON.parse((await hc(["get", a.address, "--json"]))?.stdout ?? ""); fg = t.foreground; born = t.created_ms; } catch {}
+      try { const t = JSON.parse((await hc(["get", a.address, "--json"]))?.stdout ?? ""); fg = t.foreground; born = t.created_ms; if (/^[A-Za-z0-9_-]+$/.test(t.labels?.["dungeon.bond"] ?? "")) asks[a.address] = t.labels["dungeon.bond"]; } catch {}
       if (!fg?.pid) continue;
       const read = async pid => { try { return JSON.parse(await readTextFile(`${appHome()}/data/dungeon-tabs/xp/${pid}.json`) ?? "null"); } catch { return null; } };
       let file = await read(fg.pid);
@@ -108,15 +111,17 @@ export default class Tabs extends View {
         for (const kid of kids) if ((file = await read(kid))) break;
       }
       if (file) xp[a.address] = file;
-      if (CLERIC.test((fg.argv ?? []).join(" ")) || file?.agent === "house") classes[a.address] = "Cleric";
-      else if (born != null) borns[a.address] = born;
+      const agent = AGENT.exec((fg.argv ?? []).join(" "))?.[1] || file?.agent;
+      if (agent) agentOf[a.address] = agent;
+      if (born != null) borns[a.address] = born;
     }
     const saved = shared("dungeon.heroes");
-    const heroes = settle(saved, new Set(terminals().filter(t => t.state === "live").map(t => t.address)), borns);
+    let heroes = settle(saved, new Set(terminals().filter(t => t.state === "live").map(t => t.address)), borns, agentOf);
+    for (const [address, agent] of Object.entries(asks)) if (heroes.worn[address]) heroes = bond(heroes, heroes.worn[address].id, agent);
     if (!checking() && JSON.stringify(heroes) !== JSON.stringify(saved)) setShared("dungeon.heroes", heroes);
+    if (!checking()) for (const address of Object.keys(asks)) hc(["label", address, "dungeon.bond="]).catch(() => {});
     // The Sheet panel (dungeon-sheet) reads the same data.
     if (JSON.stringify(xp) !== JSON.stringify(this.xp)) { this.xp = xp; cx.notify(); if (!checking()) setShared("dungeon.xp", xp); }
-    if (!checking() && JSON.stringify(classes) !== JSON.stringify(shared("dungeon.classes") ?? {})) setShared("dungeon.classes", classes);
     // A session's /rename names its tab (and so the sheet's heading), once per name per tab: a rename by hand
     // stays until the session is renamed again, and a session moved to a new tab brings its name along.
     const named = shared("dungeon.named") ?? {}, tabOf = new Map(panes().map(p => [p.pane, p.tab]));

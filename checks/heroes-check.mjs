@@ -1,5 +1,5 @@
 // Heroes: saving a session keeps it exactly as it looked, a worn hero decides how a session looks,
-// House stays the Cleric, and fresh rolls avoid names already on the roster.
+// bonds make a hero an agent's role (House is the built-in one), and fresh rolls avoid names already on the roster.
 const S = {};
 const src = (await import("fs")).readFileSync(process.env.MOD ?? new URL("../mods/dungeon-side/party.js", import.meta.url).pathname, "utf8")
   .replace('import { shared } from "herdr";', "const shared = k => globalThis.__S[k];");
@@ -16,7 +16,8 @@ const kept = before.every(([a, was]) => look(a) === was);
 
 const custom = { cls: "Bard", race: "Gnome", name: "Zook", seed: "hx1" };
 S["dungeon.heroes"] = { since: 2, roster: { ...roster, hx1: custom }, worn: { ...worn, "host/t5": { id: "hx1", born: 9 } } };
-S["dungeon.classes"] = { "host/t7": "Cleric" };
+// Looks under another roster, then back.
+const under = (heroes, fn) => { const was = S["dungeon.heroes"]; S["dungeon.heroes"] = heroes; try { return fn(); } finally { S["dungeon.heroes"] = was; } };
 
 const seq = vals => { let i = 0; return () => vals[i++ % vals.length]; };
 const gnome = m.RACES.indexOf("Gnome") / m.RACES.length + 0.001;
@@ -27,7 +28,6 @@ const cases = [
   ["a worn hero sets the class", m.classOf("host/t5") === "Bard"],
   ["a worn hero sets race and name", m.raceOf("host/t5") === "Gnome" && m.nameOf("host/t5") === "Zook"],
   ["a worn hero seeds the portrait", m.seedOf("host/t5") === "hx1"],
-  ["House stays the Cleric over a hero", m.classOf("host/t7") === "Cleric" && m.nameOf("host/t7") === "House"],
   ["a session with no hero keeps the old roll", m.seedOf("host/t999") === "host/t999"],
   ["a roll skips a name already taken", m.rollHero({ a: { name: firstGnome } }, seq([0, gnome, 0, 0.5])).name !== firstGnome],
   ["a roll still names when every name is taken", m.NAMES.Gnome.includes(m.rollHero(takenAll, seq([0, gnome, 0, 0.5])).name)],
@@ -59,6 +59,30 @@ const cases = [
       ["other heroes: free ones come before worn ones", others.findIndex(h => h.by) > others.findLastIndex(h => !h.by)],
       ["wear: a session with no hero is left alone", m.wear(after, "t9", before.roster.o) === after],
       ["settle: a session it already knows keeps its hero", m.settle(after, new Set(["t1"]), { t1: 50 }).worn.t1.id === "t1"],
+    ];
+  })(),
+  ...(() => {
+    // Bonds. Morg (worn by t1, a plain session) is bonded to --agent morg; t2 and t3 start as morg, t4 as house,
+    // t5 as an agent with no bond. t7 already wore a hero before it turned out to be a house session.
+    const morg = { cls: "Sorcerer", race: "Orc", name: "Morg", seed: "m" }, zook = { cls: "Bard", race: "Gnome", name: "Zook", seed: "z" };
+    const start = { since: 0, roster: { m: morg, z: zook }, worn: { t1: { id: "m", born: 10 }, t7: { id: "z", born: 70 } } };
+    const bonded = m.bond(start, "m", "morg");
+    const s = m.settle(bonded, new Set(["t1", "t2", "t3", "t4", "t5", "t7"]), { t1: 10, t2: 30, t3: 20, t4: 40, t5: 50, t7: 70 },
+      { t2: "morg", t3: "morg", t4: "house", t5: "nobody", t7: "house" });
+    const names = under(s, () => ["t1", "t3", "t2"].map(m.nameOf).join());
+    const house = under(s, () => [m.classOf("t4"), m.raceOf("t4"), m.nameOf("t4"), m.classOf("t7")].join());
+    const others = m.otherHeroes(s, "t5").map(h => h.seed);
+    const moved = m.bond(bonded, "m", "infra"), unbonded = m.bond(bonded, "m", null);
+    return [
+      ["bond: every session started as the agent wears its hero", s.worn.t2.id === "m" && s.worn.t3.id === "m" && s.worn.t2.agent === "morg"],
+      ["bond: sharers are numbered by start", names === "Morg,Morg II,Morg III"],
+      ["bond: House is built in, the Human Cleric", house === "Cleric,Human,House,Cleric"],
+      ["bond: an agent with no bond rolls a hero", s.worn.t5.id !== "m" && s.worn.t5.id !== "house"],
+      ["bond: the original session keeps its hero", s.worn.t1.id === "m"],
+      ["bond: roles aren't offered to other sessions", !others.includes("m") && !others.includes("house")],
+      ["bond: a hero has one bond, so a new one replaces it", moved.bonds.infra === "m" && !("morg" in moved.bonds)],
+      ["bond: null unbonds", !("morg" in unbonded.bonds)],
+      ["bond: the sheet's role line names the agent", under(s, () => [m.roleOf("t1"), m.roleOf("t3"), m.roleOf("t4"), m.roleOf("t5")].join()) === "morg,morg,house,"],
     ];
   })(),
 ];
