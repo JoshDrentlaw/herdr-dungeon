@@ -30,6 +30,7 @@ Select a session and its sheet opens beside it:
 - **Gold** is what the session has cost, counted out in D&D coins at their real exchange rates
   (1 gp = $1, so $63.69 is 6 pp 3 gp 6 sp 9 cp). **Damage** is lines added and removed.
 - **Loot** is the uncommitted work in its checkout (staged, modified, untracked).
+- **A name.** The sheet and the tab take the session's `/rename` name.
 - **Spellbook:** every skill the session cast (`/orient ×3`) and every subagent it summoned, counted
   from its transcript.
 
@@ -52,7 +53,10 @@ your projects are arranged:
 
 Each session's sprite appears where its terminal actually *is*. If an agent `cd`s into a worktree that has no
 space of its own, it shows up as a visiting dungeon row under its town, and clicking the row takes you to
-it. Right-click a worktree for its menu, including tearing it down.
+it. Right-click a worktree for its menu, including tearing it down. When a session is drawn on a worktree but
+its tab lives in another space, the menu offers **Move … here** (a visiting row: the session gets its own
+space there) or **Bring … here** (a worktree with a space: it joins as a new tab). The session keeps running,
+history and hero included, and its old tab closes.
 
 ### Quest board and party roster
 

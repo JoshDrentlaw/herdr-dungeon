@@ -110,12 +110,13 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
     XP_AGENT=$(tr '\0' ' ' < "/proc/$XP_PID/cmdline" 2>/dev/null | grep -oE -- '--agent[= ][A-Za-z0-9_-]+' | head -1 | sed -E 's/^--agent[= ]//')
     XP_DIR="$HOME/.config/herdr-app/data/dungeon-tabs/xp"
     # Plus the character sheet on the active card: race (model), gold (cost), damage (lines),
-    # spell slots (5h limit, back on a short rest), hit dice (weekly limit, back on a long rest) and loot (git counts).
+    # spell slots (5h limit, back on a short rest), hit dice (weekly limit, back on a long rest), loot (git counts)
+    # and the /rename name (dungeon-tabs names the session's tab after it).
     mkdir -p "$XP_DIR" && jq -cn --argjson pct "${PCT:-0}" --argjson compactions "${XP_N:-0}" --arg agent "$XP_AGENT" \
         --arg model "$MODEL" --argjson cost "${COST:-0}" --argjson add "${LINES_ADD:-0}" --argjson del "${LINES_DEL:-0}" \
         --arg slots "$FIVE_H" --arg rest "$FIVE_H_RESET" --arg dice "$WEEK" --arg longRest "$WEEK_RESET" --arg branch "$BRANCH" \
-        --argjson staged "${STAGED:-0}" --argjson modified "${MODIFIED:-0}" --argjson untracked "${UNTRACKED:-0}" --argjson spells "${SPELLS:-[]}" \
-        '{$pct,$compactions,$agent,$model,$cost,$add,$del,slots:($slots|tonumber? // null),rest:($rest|tonumber? // null),dice:($dice|tonumber? // null),longRest:($longRest|tonumber? // null),$branch,$staged,$modified,$untracked,$spells}' > "$XP_DIR/$XP_PID.tmp" \
+        --argjson staged "${STAGED:-0}" --argjson modified "${MODIFIED:-0}" --argjson untracked "${UNTRACKED:-0}" --argjson spells "${SPELLS:-[]}" --arg name "$SESSION_NAME" \
+        '{$pct,$compactions,$agent,$model,$cost,$add,$del,slots:($slots|tonumber? // null),rest:($rest|tonumber? // null),dice:($dice|tonumber? // null),longRest:($longRest|tonumber? // null),$branch,$staged,$modified,$untracked,$spells,$name}' > "$XP_DIR/$XP_PID.tmp" \
         && mv "$XP_DIR/$XP_PID.tmp" "$XP_DIR/$XP_PID.json"
 fi
 

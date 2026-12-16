@@ -64,7 +64,11 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   on a background task reads *on watch*.
 - **Clicks**: a realm row shows that space; a party row shows that agent; right-click a realm row for its
   menu (Rename, Open/Remove worktree, Color, Close). If an agent `cd`s into a worktree that has no space,
-  a *visiting* row appears under its town; clicking it goes to the agent.
+  a *visiting* row appears under its town; clicking it goes to the agent. A worktree row whose sessions
+  have their tab in another space offers *Move … here* (visiting row: a new space there) or *Bring … here*
+  (a space: a new tab in it). The move parks the terminal (`terminal.park`) and relabels it
+  (`herdr.space`/`herdr.tab`), so it keeps running.
+- **Names**: a session's `/rename` (the status line's `session_name`) renames its tab once per name.
 - **Supplies** burn down: a torch at half or more is lit, below half it's a low flame, at zero a
   charred stick; rations go full, half-eaten, empty. Only a row on its last item speaks up, in red:
   *guttering* / *down to hardtack*, then *torches out* / *rations gone*. Hover shows the exact percent.
@@ -95,7 +99,7 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   `layoutOptions()`, `openOverlay`, `run` (`space.close`, `tab.new`, `agent.focus` …).
 - Programs: `git` (reads toplevel, branch, status, diff, ahead/behind; the Changes panel's Commit button
   runs `git add -A` and `git commit`) and `hc` (`read`, `keys` to answer a toast's Yes/No, `get`, `label`
-  to pin, `machine ls` / `add` / `rm` from the Realms menu, `exec pgrep`). No network.
+  to pin and to move a session, `machine ls` / `add` / `rm` from the Realms menu, `exec pgrep`). No network.
 
 ## Watch out
 

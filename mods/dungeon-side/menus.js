@@ -3,7 +3,8 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { appHome, closeOverlay, exec, home, keys, machines, openOverlay, panes, props, readTextFile, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import { L } from "./sidebar.js";
-import { CLASS_COLORS, freeHeroes, rollHero, wear } from "./party.js";
+import { CLASS_COLORS, freeHeroes, nameOf, rollHero, wear } from "./party.js";
+import { moveTerminal } from "./move.js";
 
 // The MOSS items (MOSS worktree, Review PR, worktree down) need a work setup that isn't part of this theme:
 // the moss-worktree mod and ~/dev/docker/bin/worktree. Without them, Herdr's own worktree items stay.
@@ -159,8 +160,13 @@ export class SidebarMenu {
     ];
     // Herdr's worktree dialog only takes a space, so it would act on the host's checkout: a visitor row
     // keeps just the items that take its folder.
-    if (this.options.folder) return this.git ? [...(work.mod ? [moss("MOSS worktree\u2026", "up"), moss("Review PR\u2026", "review")] : []), ...(down ? [down] : [])] : [];
+    // Sessions drawn here whose pane is in another space: a visitor row's get a space of their own at this
+    // worktree, a space row's join it as a new tab.
+    const moves = (this.options.guests ?? []).map(a => ({ label: `${this.options.folder ? "Move" : "Bring"} ${nameOf(a)} here`,
+      icon: "chevron-right", action: () => { closeOverlay(props().overlay); moveTerminal(a, this.options.folder ? null : id); } }));
+    if (this.options.folder) return [...moves, ...(this.git ? [...(work.mod ? [moss("MOSS worktree\u2026", "up"), moss("Review PR\u2026", "review")] : []), ...(down ? [down] : [])] : [])];
     return [
+      ...moves,
       command("Rename", "square-pen", "space.rename"),
       ...git,
       { label: "Color", icon: "circle-check", action: () => { this.colors = !this.colors; this.colorAt = -1; } },

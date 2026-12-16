@@ -117,6 +117,18 @@ export default class Tabs extends View {
     // The Sheet panel (dungeon-sheet) reads the same data.
     if (JSON.stringify(xp) !== JSON.stringify(this.xp)) { this.xp = xp; cx.notify(); if (!checking()) setShared("dungeon.xp", xp); }
     if (!checking() && JSON.stringify(classes) !== JSON.stringify(shared("dungeon.classes") ?? {})) setShared("dungeon.classes", classes);
+    // A session's /rename names its tab (and so the sheet's heading), once per name per tab: a rename by hand
+    // stays until the session is renamed again, and a session moved to a new tab brings its name along.
+    const named = shared("dungeon.named") ?? {}, tabOf = new Map(panes().map(p => [p.pane, p.tab]));
+    let renamed = false;
+    for (const a of agents()) {
+      const name = xp[a.address]?.name, tab = tabOf.get(a.pane);
+      if (!name || !tab || named[a.address] === `${tab}:${name}`) continue;
+      named[a.address] = `${tab}:${name}`;
+      renamed = true;
+      if (!checking()) run("tab.rename", { id: tab, name });
+    }
+    if (renamed && !checking()) setShared("dungeon.named", named);
   }
 
   // The scroll position only settles after layout: look once things have moved.

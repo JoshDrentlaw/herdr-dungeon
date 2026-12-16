@@ -364,7 +364,7 @@ export class SpaceList {
   }
 
   menu(w) {
-    openOverlay({ mod: "dungeon-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
+    openOverlay({ mod: "dungeon-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id, guests: this.guests?.get(w.id) ?? [] } });
   }
 
   orderingDue(now, ms) {
@@ -451,8 +451,8 @@ export class SpaceList {
       .hover(s => s.bg(t.hover)).cursor_pointer()
       .tooltip(`${v.agents.map(nameOf).join(", ")} ${v.agents.length === 1 ? "is" : "are"} in ${name}, from another space's tab`)
       .on_click(() => run("agent.focus", { terminal: v.agents[0] }))
-      .on_mouse_down("right", () => openOverlay({ mod: "dungeon-side", kind: "popup", width: 216, height: 160,
-        props: { menu: "space", space: v.host, folder: g.top } }))
+      .on_mouse_down("right", () => openOverlay({ mod: "dungeon-side", kind: "popup", width: 216, height: 200,
+        props: { menu: "space", space: v.host, folder: g.top, guests: v.agents } }))
       .child(svg(`mods/dungeon-side/realms/${ward(bounty, v.agents).icon}.svg`).size(16).flex_none().text_color(bounty ? t.ansi15 : t.dim))
       .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.muted).child(name))
       .child(h_flex().flex_none().gap(1).items_center().children(v.agents.slice(0, 3).map(a => image(crabOf(a)).size(16))))
@@ -712,13 +712,18 @@ export class SpaceList {
     const add = (id, a) => this.party.set(id, [...(this.party.get(id) ?? []), a]);
     this.party = new Map();
     this.visits = new Map();
+    // Guests: agents drawn on a space's row whose pane is in another space (the menu can bring them in).
+    this.guests = new Map();
     for (const a of agents()) {
       const id = paneSpace.get(a.pane);
       if (!id) continue;
       const cwd = paneById.get(a.pane)?.cwd;
       const g = cwd ? this.git[JSON.stringify([machineOf.get(id), cwd])] : null;
       const at = spaceAt.get(spot(g));
-      if (at) add(at, a.address);
+      if (at) {
+        add(at, a.address);
+        if (at !== id) this.guests.set(at, [...(this.guests.get(at) ?? []), a.address]);
+      }
       else if (g?.linked) {
         const v = this.visits.get(spot(g)) ?? { g, host: id, agents: [] };
         v.agents.push(a.address);
