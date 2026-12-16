@@ -79,13 +79,21 @@ export const settle = (saved, live, borns, now = Date.now()) => {
   return heroes;
 };
 // Heroes no session is wearing, for the Become… menu, by name.
-export const freeHeroes = heroes => {
-  const worn = new Set(Object.values(heroes?.worn ?? {}).map(w => w.id));
-  return Object.values(heroes?.roster ?? {}).filter(h => !worn.has(h.seed)).sort((a, b) => a.name.localeCompare(b.name));
+// A session puts on a hero (a free one, a fresh roll, or one another session wears). The one it wore stays
+// on the roster: free, or, when the new hero came from another session, on that session (a trade).
+export const wear = (heroes, address, hero) => {
+  if (!heroes?.worn?.[address]) return heroes;
+  const worn = { ...heroes.worn, [address]: { ...heroes.worn[address], id: hero.seed } };
+  const other = Object.keys(heroes.worn).find(a => a !== address && heroes.worn[a].id === hero.seed);
+  if (other) worn[other] = { ...heroes.worn[other], id: heroes.worn[address].id };
+  return { ...heroes, roster: { ...heroes.roster, [hero.seed]: hero }, worn };
 };
-// A session puts on a hero (a free one or a fresh roll); the one it wore stays on the roster, free.
-export const wear = (heroes, address, hero) => !heroes?.worn?.[address] ? heroes : {
-  ...heroes, roster: { ...heroes.roster, [hero.seed]: hero }, worn: { ...heroes.worn, [address]: { ...heroes.worn[address], id: hero.seed } },
+// Every hero but the session's own, free ones first, then worn ones, each by name; worn ones carry `by`,
+// the address wearing them.
+export const otherHeroes = (heroes, address) => {
+  const by = Object.fromEntries(Object.entries(heroes?.worn ?? {}).map(([a, w]) => [w.id, a]));
+  return Object.values(heroes?.roster ?? {}).filter(h => by[h.seed] !== address).map(h => ({ ...h, by: by[h.seed] ?? null }))
+    .sort((a, b) => (a.by ? 1 : 0) - (b.by ? 1 : 0) || a.name.localeCompare(b.name));
 };
 // Coins at D&D's own exchange rates (10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp), with 1 gp = $1.
 // Electrum (1 ep = 5 sp) is left out, as most tables do. $63.69 -> 6 pp, 3 gp, 6 sp, 9 cp.

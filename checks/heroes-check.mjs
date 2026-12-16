@@ -39,8 +39,10 @@ const cases = [
       worn: { t3: { id: "o", born: 10 }, t4: { id: "r", born: 20 } } };
     const after = m.settle(before, new Set(["t1", "t2", "t4"]), { t1: 50, t2: 150, t4: 160 });
     const me = m.heroFromAddress("t1"), t2 = after.worn.t2.id, beforeKeys = Object.keys(before.worn).join();
-    const free = m.freeHeroes(after).map(h => h.seed);
+    const free = m.otherHeroes(after, "t1").filter(h => !h.by).map(h => h.seed);
     const worn = m.wear(after, "t2", before.roster.o);
+    // A trade: t2 puts on t1's hero, so t1 puts on t2's.
+    const traded = m.wear(after, "t2", after.roster.t1), others = m.otherHeroes(after, "t2");
     return [
       ["settle: an ended session lets go of its hero", !("t3" in after.worn) && free.includes("o")],
       ["settle: an old terminal is saved as it looked", after.worn.t1.id === "t1" && after.roster.t1.name === me.name],
@@ -49,7 +51,12 @@ const cases = [
       ["settle: leaves the copy it was given alone", beforeKeys === "t3,t4"],
       ["free heroes skip the ones worn", !free.includes("t1") && !free.includes(t2)],
       ["wear: puts the hero on", worn.worn.t2.id === "o" && worn.worn.t2.born === 150],
-      ["wear: the old hero stays on the roster, free", m.freeHeroes(worn).some(h => h.seed === t2) && !m.freeHeroes(worn).some(h => h.seed === "o")],
+      ["wear: the old hero stays on the roster, free", m.otherHeroes(worn, "t2").some(h => h.seed === t2 && !h.by) && !m.otherHeroes(worn, "t1").some(h => h.seed === "o" && !h.by)],
+      ["wear: a hero another session wears is traded", traded.worn.t2.id === "t1" && traded.worn.t1.id === t2],
+      ["wear: a trade keeps each session's born", traded.worn.t1.born === 50 && traded.worn.t2.born === 150],
+      ["other heroes: leaves out the session's own", !others.some(h => h.seed === t2)],
+      ["other heroes: says who wears one", others.find(h => h.seed === "t1")?.by === "t1" && others.find(h => h.seed === "o")?.by === null],
+      ["other heroes: free ones come before worn ones", others.findIndex(h => h.by) > others.findLastIndex(h => !h.by)],
       ["wear: a session with no hero is left alone", m.wear(after, "t9", before.roster.o) === after],
       ["settle: a session it already knows keeps its hero", m.settle(after, new Set(["t1"]), { t1: 50 }).worn.t1.id === "t1"],
     ];

@@ -245,7 +245,7 @@ export class AgentList {
         cx.notify();
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
-      .on_mouse_down("right", () => openOverlay({ mod: "dungeon-side", kind: "popup", width: 260, height: 320, props: { menu: "become", address: a.address } }))
+      .on_mouse_down("right", () => openOverlay({ mod: "dungeon-side", kind: "popup", width: 360, height: 320, props: { menu: "become", address: a.address } }))
       .child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
         .when(members.length > 0 && !forced, icon => icon.on_click(toggle)))
       .child(v_flex().flex_1().min_w(0).gap(1).child(line1).child(line2));

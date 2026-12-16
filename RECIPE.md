@@ -54,9 +54,11 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   (`roster` by id, `worn` by terminal address with the terminal's `created_ms`, so a reused address
   never inherits a hero). Heroes outlive their sessions. Until `dungeon-tabs` has handed a session its
   hero (within 10 s), it shows a stand-in rolled from its address.
-- **Become…**: right-clicking a party row opens a popup (260×320) with *Roll a new hero* and, below a
-  divider, every hero no session is wearing, by name, each with its class icon in its class color.
-  Choosing one makes that session wear it; its old hero stays on the roster, free. House can't trade. 13 classes ×
+- **Become…**: right-clicking a party row opens a popup (360×320) with *Roll a new hero*, then, below a
+  divider, every hero no session is wearing, then, below another, every hero other sessions wear, marked
+  *trade · <their space>*. All by name, each with its class icon in its class color. Choosing a free one
+  makes that session wear it and its old hero stays on the roster, free; choosing a worn one swaps the two
+  sessions' heroes. House can't trade. 13 classes ×
   11 races, 24 names per race. One reserved character: a session started as `claude --agent house` is
   always *House, the Human Cleric of Knowledge*.
 - **Agent status** shows on the party row's cast bar: *working* charges in orange, *done* is full green,

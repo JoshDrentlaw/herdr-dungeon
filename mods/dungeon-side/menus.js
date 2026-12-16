@@ -3,7 +3,7 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { appHome, closeOverlay, exec, home, keys, machines, openOverlay, panes, props, readTextFile, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import { L } from "./sidebar.js";
-import { CLASS_COLORS, freeHeroes, nameOf, rollHero, wear } from "./party.js";
+import { CLASS_COLORS, nameOf, otherHeroes, rollHero, wear } from "./party.js";
 import { moveTerminal } from "./move.js";
 
 // The MOSS items (MOSS worktree, Review PR, worktree down) need a work setup that isn't part of this theme:
@@ -174,17 +174,21 @@ export class SidebarMenu {
     ];
   }
 
-  // Become…: a party row's session puts on another hero from the roster, or a fresh roll. The hero it
-  // wore goes back on the roster for any session to wear. House is always the Cleric, so he can't.
+  // Become…: a party row's session puts on another hero: a fresh roll, a free one from the roster, or one
+  // another session wears, which trades them (that session puts on this one's hero). House is always the
+  // Cleric, so he can't.
   become(t) {
     const close = () => closeOverlay(props().overlay), address = this.options.address;
     const put = hero => { close(); setShared("dungeon.heroes", wear(shared("dungeon.heroes"), address, hero)); };
     const heroes = shared("dungeon.heroes");
     if (!heroes?.worn?.[address]) return [{ label: "No hero to trade yet", icon: "x", action: close }];
+    const ps = panes(), sp = spaces();
+    const where = by => { const tab = ps.find(p => p.terminal === by)?.tab; return sp.find(s => s.tabs?.some(x => x.id === tab))?.name ?? by; };
     return [
       { label: "Roll a new hero", icon: "plus", action: () => put(rollHero(shared("dungeon.heroes")?.roster)) },
-      ...freeHeroes(heroes).map((h, i) => ({
-        label: `${h.name} the ${h.race} ${h.cls}`, separated: i === 0, action: () => put(h),
+      ...otherHeroes(heroes, address).map((h, i, all) => ({
+        label: `${h.name} the ${h.race} ${h.cls}`, separated: i === 0 || (h.by && !all[i - 1].by), action: () => put(h),
+        hint: h.by ? `trade · ${where(h.by)}` : "",
         pic: svg(`mods/dungeon-side/classes/${h.cls.toLowerCase()}.svg`).size(14).flex_none().text_color(t[CLASS_COLORS[h.cls]] ?? t.foreground),
       })),
     ];
