@@ -34,7 +34,11 @@ the sidebar, tabs and pane headers scale with the Label size option instead.
    found in the branch, session title or tab name), PR reviews as bounties, the rest in the **Tavern**.
    Each row: the character's sprite in its class color, "Name the Race Class", and a cast bar. Helper
    agents nest under their leader as **followers** with a follower icon and a word from the leader's
-   class (a Wizard's apprentice, a Cleric's acolyte, a Warlock's imp).
+   class (a Wizard's apprentice, a Cleric's acolyte, a Warlock's imp). A follower wearing a hero of its
+   own shows that hero's class icon, name and color, plus its realm when that isn't its leader's.
+   Clicking a paneless follower opens a dialog (half width, 80% tall): the `dungeon-peek` bar (40px)
+   over its terminal, with Keep as tab (`terminal.keep` in the leader's space) and Keep in <realm> /
+   Own realm (the move: park, then `herdr.space` labels for the space whose folder is its cwd, or a new one).
 5. **Footer** (32px).
 
 **Work area**: a **tab row** (72px) of inventory-card tabs, one per tab, with the session's sprite; a
@@ -97,7 +101,8 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   `dungeon-files`, `dungeon-changes` (each `props.bare: true`).
 - `themes/dungeon.json`, `backgrounds/stone2.png`, `mods/dungeon-side/fonts/Jersey10-Regular.ttf` (OFL).
 - `mods/dungeon-side/party.js` holds the rolls (classes, races, names, followers, coins) and is copied
-  into dungeon-pane, -sheet, -tabs and -toast because mods can't share files. Sprites and portrait
+  into dungeon-pane, -sheet, -tabs and -toast because mods can't share files; `dungeon-side/move.js`
+  is copied into dungeon-peek the same way (checks/party-sync.sh checks both). Sprites and portrait
   layers are plain SVG rects (`svg`/`g`/`rect` only) in each mod's folders.
 - Data: the sheet, gold and supplies read `shared("dungeon.xp")`, which `dungeon-tabs` fills from files
   the **Claude Code status line** (`statusline/statusline-command.sh`) writes to

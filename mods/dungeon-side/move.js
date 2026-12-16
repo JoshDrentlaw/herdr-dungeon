@@ -4,7 +4,7 @@
 // a new space, named after the terminal's folder. Herdr doesn't follow a relabel of a terminal that
 // still has its pane, hence the park. Park lands later (pending), so the script waits for its labels
 // to clear first: labelling sooner gets wiped by the park.
-import { exec, notify, run } from "herdr";
+import { exec, notify, panes, run } from "herdr";
 
 const id = prefix => prefix + Array.from({ length: 32 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
 
@@ -12,8 +12,9 @@ const SCRIPT = `for i in $(seq 50); do hc get "$0" | grep -q '"herdr.space"' || 
 
 // space: an existing space's id, or null for a new space of its own. A failed move leaves the terminal
 // running but paneless, so the toast's click gives it a pane back.
+// A helper that was never kept has no pane and no labels: it only needs the labels.
 export async function moveTerminal(address, space = null) {
-  run("terminal.park", { terminal: address });
+  if (panes().some(p => p.terminal === address)) run("terminal.park", { terminal: address });
   const r = await exec("sh", ["-c", SCRIPT, address, space ?? id("sp"), id("tb")]).catch(() => ({ code: 1 }));
   if (r.code !== 0) notify({ title: "Move didn't finish", body: `${address} is still running. Click to show it again.`,
     level: "error", action: { name: "terminal.keep", args: { terminal: address } } });

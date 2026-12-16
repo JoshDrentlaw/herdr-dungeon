@@ -80,6 +80,11 @@ leader, wearing its own sprite and the name its leader's class gives it. A Cleri
 **acolytes**, a Wizard's are **apprentices**, a Warlock's are **imps**. Quick built-in subagents that come
 and go are **summons**, and they show up in the spellbook instead.
 
+A follower that is a full session of its own wears its own hero: its row shows that hero's icon and name,
+and the realm it works in. Click a follower without a pane to peek at it. The peek's **Keep as tab** puts
+it beside its leader, and **Keep in <realm>** (or **Own realm**) puts it in the space for its own folder.
+Either way it stays under its leader in the party.
+
 ![Realms and followers](docs/legend.png)
 
 ### Supplies

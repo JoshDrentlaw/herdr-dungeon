@@ -252,21 +252,33 @@ export class AgentList {
   }
 
   // A follower wears its own icon in its leader's class color and is called by its leader's word for it ("acolyte").
+  // A follower that is a session of its own (it wears a hero) shows that hero's class icon, name and color,
+  // and the realm it works in, as a party row does.
   subRow(t, parent, { terminal: k, status, lines, root }, shown, listed, byPriority) {
-    const follower = followerOf(root), cls = classOf(root);
-    const pic = svg(`mods/dungeon-side/followers/${follower}.svg`).size(12).flex_none()
-      .text_color(k.address !== shown ? t.muted : t[CLASS_COLORS[cls]] ?? t.foreground);
-    const name = k.name || k.template || k.program?.name || k.address;
+    const follower = followerOf(root), lead = CLASS_COLORS[classOf(root)];
+    const hero = Boolean(shared("dungeon.heroes")?.worn?.[k.address]);
+    const color = hero ? CLASS_COLORS[classOf(k.address)] : lead;
+    const icon = hero ? `mods/dungeon-side/classes/${classOf(k.address).toLowerCase()}.svg` : `mods/dungeon-side/followers/${follower}.svg`;
+    const pic = svg(icon).size(12).flex_none().text_color(k.address !== shown && !hero ? t.muted : t[color] ?? t.foreground);
+    const name = (hero && nameOf(k.address)) || k.name || k.template || k.program?.name || k.address;
+    // Its realm, when it works in a space other than its leader's.
+    const spaceOf = address => { const tab = panes().find(p => p.terminal === address)?.tab; return tab && spaces().find(s => s.tabs.some(c => c.id === tab)); };
+    const own = spaceOf(k.address), realm = own && own.id !== spaceOf(root)?.id ? own.name : null;
+    const leader = `${nameOf(root)}'s ${follower}`;
+    const peek = () => openOverlay({ kind: "dialog", width: 0.5, height: 0.8, layout: { type: "column", children: [
+      { type: "block", size: { px: 40 }, content: { mod: "dungeon-peek", props: { terminal: k.address, name, color, icon, leader } } },
+      { type: "block", content: { terminal: k.address } }] } });
     return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
-      .tooltip(`${nameOf(root)}'s ${follower}: ${name}${k.template ? ` (${k.template})` : ""}`)
-      .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
+      .tooltip(`${leader}: ${name}${k.template ? ` (${k.template})` : ""}${realm ? ` · in ${realm}` : ""}`)
+      .on_click(() => listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : peek())
       .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(line), el => el.border_l(1.5).border_color(t.input))
         .when(line === "└" || line === "├", el => el.border_b(1.5).rounded_bl(6))))
-      .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
-      .child(div().flex_none().mr(6).text_color(t[CLASS_COLORS[classOf(root)]] ?? t.dim).child(follower))
-      .child(div().flex_1().min_w(0).truncate().text_color(k.address === shown ? t.foreground : t.muted).child(name))
+      .child(div().mr(8).child(pic))
+      .child(div().flex_none().mr(6).text_color(t[lead] ?? t.dim).child(follower))
+      .child(div().flex_none().mr(6).truncate().text_color(hero ? t[color] ?? t.foreground : k.address === shown ? t.foreground : t.muted).child(name))
+      .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(realm ?? ""))
       .child(mark(t, status, byPriority));
   }
 
