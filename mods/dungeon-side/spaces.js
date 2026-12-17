@@ -14,6 +14,9 @@ const ward = (bounty, party) => !bounty ? { icon: "dungeon", tip: "Dungeon: a wo
   : party?.some(a => classOf(a) === "Cleric") ? { icon: "infirmary", tip: "Infirmary: House is treating this PR" }
   : { icon: "raid", tip: "Bounty: a review worktree" };
 
+// A quest's name on a worktree row: its ticket, else its PR.
+const questName = q => q.ticket ?? `PR ${q.pr}`;
+
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
 export function place(s, ps) {
@@ -444,7 +447,7 @@ export class SpaceList {
   }
 
   // A visitor's dungeon row: the worktree's folder name, its crabs, its branch. Clicking shows its first agent.
-  visit({ visit: v, g }, t) {
+  visit({ visit: v, g, quest }, t) {
     const name = g.top.split("/").pop();
     const bounty = /review/i.test(name);
     return h_flex().id(`visit-${g.repo}-${g.top}`).h(28).flex_none().px(8).pl(30).gap(9).items_center().rounded(7)
@@ -454,20 +457,23 @@ export class SpaceList {
       .on_mouse_down("right", () => openOverlay({ mod: "dungeon-side", kind: "popup", width: 216, height: 200,
         props: { menu: "space", space: v.host, folder: g.top, guests: v.agents } }))
       .child(svg(`mods/dungeon-side/realms/${ward(bounty, v.agents).icon}.svg`).size(16).flex_none().text_color(bounty ? t.ansi15 : t.dim))
-      .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.muted).child(name))
-      .child(h_flex().flex_none().gap(1).items_center().children(v.agents.slice(0, 3).map(a => image(crabOf(a)).size(16))))
-      .child(this.gitTail(g, true, name, t));
+      .child(div().when(Boolean(quest), el => el.flex_none()).flex_initial().min_w(SIDE_MIN).truncate().text_color(t.muted).child(quest ? questName(quest) : name))
+      .when(Boolean(quest?.title), el => el.child(div().flex_initial().min_w(0).truncate().text_size(L() * 11.5).text_color(t.dim).child(quest?.title)))
+      .when(!this.compose, el => el.child(h_flex().flex_none().gap(1).items_center().children(v.agents.slice(0, 3).map(a => image(crabOf(a)).size(16)))))
+      .child(this.gitTail(g, true, name, t, Boolean(quest)));
   }
 
   // The rows, under a header per machine once one isn't this computer.
   grouped(t, collapsed, sp, ms, colors) {
     // The rail has no room for visitor rows; their crabs aren't drawn there anyway.
-    const rows = this.ordered(sp, ms).filter(r => !(collapsed && r.visit));
+    const placed = this.ordered(sp, ms).filter(r => !(collapsed && r.visit));
+    // Combined sidebar (realms.js): it may reorder the realm groups and wrap each row with its party.
+    const rows = this.arrange && !collapsed ? this.arrange(placed) : placed;
     const fromIndex = this.pressed === null ? -1 : sp.findIndex(s => s.id === this.pressed);
     const draw = r => {
       const fill = markFill(t, colors[r.w.id]);
-      if (r.visit) return this.visit(r, t);
-      return collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp);
+      const el = r.visit ? this.visit(r, t) : collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp);
+      return this.compose && !collapsed ? this.compose(r, el) : el;
     };
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
@@ -552,7 +558,8 @@ export class SpaceList {
   // branch goes when the name already says it (a worktree is named after its branch),
   // and master/main go: nearly every space is on one. When the row is full, it
   // and the name both start from their text's width and give way in proportion.
-  gitTail(g, tree, name, t) {
+  // bare: the row already names its quest, so only ahead/behind.
+  gitTail(g, tree, name, t, bare = false) {
     // A review worktree sits on the PR's commit, not a branch; its name already says which PR.
     const raw = g.branch === "(detached)" || !g.branch ? (/review/i.test(name) ? name : "detached") : g.branch;
     const fullName = name.toLowerCase();
@@ -564,7 +571,7 @@ export class SpaceList {
     };
     const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
     const repo = tree || same(g.name) ? "" : g.name;
-    const where = [repo, branch].filter(Boolean).join(" \u00b7 ");
+    const where = bare ? "" : [repo, branch].filter(Boolean).join(" \u00b7 ");
     return h_flex()
       .flex_auto()
       .min_w(where ? SIDE_MIN : 0)
@@ -578,7 +585,7 @@ export class SpaceList {
       .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
   }
 
-  row({ w, i, g, tree }, t, fill, fromIndex, sp) {
+  row({ w, i, g, tree, quest }, t, fill, fromIndex, sp) {
     const on = w.active;
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
@@ -639,14 +646,17 @@ export class SpaceList {
               : g && !g.linked ? svg("mods/dungeon-side/realms/town.svg").size(16).text_color(fill)
               // A worktree at the top: a repo with no town, its first space heading the group.
               : g?.linked ? svg("mods/dungeon-side/realms/dungeon.svg").size(16).text_color(fill).tooltip("Dungeon: this space's terminal is in a worktree")
-              : this.shown.has(w.id) ? svg("mods/dungeon-side/realms/camp.svg").size(16).text_color(fill).tooltip("Camp: outside any repo")
+              : this.shown.has(w.id) ? svg(`mods/dungeon-side/realms/${this.compose ? "tavern" : "camp"}.svg`).size(16).text_color(fill)
+                .tooltip(this.compose ? "Tavern: outside any repo" : "Camp: outside any repo")
               : div().size(9).rounded(3).bg(fill))))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          // The party members in this realm.
-          .when((this.party?.get(w.id)?.length ?? 0) > 0, el => el.child(h_flex().flex_none().gap(1).items_center()
+          .child(div().flex_initial().when(Boolean(quest), el => el.flex_none()).min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted)
+            .child(quest ? questName(quest) : emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
+          .when(Boolean(quest?.title), el => el.child(div().flex_initial().min_w(0).truncate().text_size(L() * 11.5).text_color(t.dim).child(quest?.title)))
+          // The party members in this realm (the combined sidebar lists them under the row instead).
+          .when(!this.compose && (this.party?.get(w.id)?.length ?? 0) > 0, el => el.child(h_flex().flex_none().gap(1).items_center()
             .children(this.party.get(w.id).slice(0, 3).map(a => image(crabOf(a)).size(16)))
             .when(this.party.get(w.id).length > 3, el => el.child(div().text_size(L() * 10.5).text_color(t.dim).child(`+${this.party.get(w.id).length - 3}`)))))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t, Boolean(quest)) : div().flex_1()),
       );
   }
 

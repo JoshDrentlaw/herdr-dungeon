@@ -72,9 +72,11 @@ export const HOUSE = { cls: "Cleric", race: "Human", name: "House", seed: "house
 // A session as it looked before heroes were kept, saved as a hero so nothing about it changes.
 export const heroFromAddress = address => { const race = oldRace(address); return { cls: roll(address), race, name: oldName(address, race), seed: address }; };
 // A fresh hero at random. Names already on the roster are skipped while the race has any left.
-export const rollHero = (roster, rand = Math.random) => {
+// A follower passes its leader's class (cls); race and name still roll.
+export const rollHero = (roster, rand = Math.random, cls = null) => {
   const pick = list => list[Math.floor(rand() * list.length)];
-  const cls = pick(PARTY), race = pick(RACES), taken = new Set(Object.values(roster ?? {}).map(h => h.name));
+  cls ??= pick(PARTY);
+  const race = pick(RACES), taken = new Set(Object.values(roster ?? {}).map(h => h.name));
   const free = NAMES[race].filter(n => !taken.has(n));
   return { cls, race, name: pick(free.length ? free : NAMES[race]), seed: `h${Date.now().toString(36)}${Math.floor(rand() * 1e9).toString(36)}` };
 };
@@ -82,17 +84,20 @@ export const rollHero = (roster, rand = Math.random) => {
 // landed while the scan waited on hc isn't undone): sessions that ended let go of their heroes, and each
 // session the scan saw (address -> its terminal's created_ms) gets a hero if it has none. A session
 // started as a bonded agent (agents: address -> agent name) wears that bond's hero. Otherwise a terminal
-// started before heroes were kept (`since`) is saved as it already looked; a newer one rolls a fresh hero.
-export const settle = (saved, live, borns, agents = {}, now = Date.now()) => {
+// started before heroes were kept (`since`) is saved as it already looked; a newer one rolls a fresh hero,
+// of its leader's class when it is a follower (parents: address -> its leader's address).
+export const settle = (saved, live, borns, agents = {}, parents = {}, now = Date.now()) => {
   const heroes = JSON.parse(JSON.stringify(saved ?? { since: now, roster: {}, worn: {} }));
   heroes.roster.house ??= HOUSE;
   heroes.bonds = { house: "house", ...heroes.bonds };
   for (const address of Object.keys(heroes.worn)) if (!live.has(address)) delete heroes.worn[address];
-  for (const [address, born] of Object.entries(borns)) {
+  // Oldest first, so a leader has its hero before its followers roll.
+  for (const [address, born] of Object.entries(borns).sort((a, b) => a[1] - b[1])) {
     const agent = agents[address], bond = agent && heroes.bonds[agent];
     if (bond) { if (heroes.worn[address]?.id !== bond || heroes.worn[address].born !== born) heroes.worn[address] = { id: bond, born, agent }; continue; }
     if (heroes.worn[address]?.born === born) continue;
-    const hero = born < heroes.since ? heroFromAddress(address) : rollHero(heroes.roster);
+    const lead = heroes.roster[heroes.worn[parents[address]]?.id]?.cls;
+    const hero = born < heroes.since ? heroFromAddress(address) : rollHero(heroes.roster, Math.random, lead);
     heroes.roster[hero.seed] = hero;
     heroes.worn[address] = { id: hero.seed, born };
   }

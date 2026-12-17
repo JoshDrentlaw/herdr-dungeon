@@ -73,6 +73,24 @@ charges while the agent works, is full when it's done, and pulses red when it ne
 only waiting on a background task shows as *on watch* instead of working. The most urgent session floats
 to the top.
 
+A quest's line says what the ticket is about, never the session's name (that's under its character): the
+words in its branch after the key (`feature/ABC-12-fix-login` → *fix login*), or the real title from a
+**quest hook**. That's an executable `~/.config/herdr-app/quest` that gets the quest's id (`ABC-12` or
+`PR 34`) in a session's folder and prints a title. It's asked at most every 10 minutes per quest. Link
+an example from `quests/`: `jira` (ticket summaries) or `github` (PR titles via `gh`). For another
+tracker, write a few lines of your own. The theme itself never talks to a tracker.
+
+Run `quests/jira ABC-12` once by hand and it walks you through setup. Keep the token safe: make a
+**scoped** token that can only read tickets (`read:jira-work`) and keep it in the **OS keyring**
+(`secret-tool` on Linux, Keychain on macOS), not in a file. Coding agents run as you and can read any
+file you can, and a classic token can do everything your account can. The script hands the token to
+curl on stdin, so it never shows in `ps`.
+
+**Sidebar: Combined** (Settings > Look) merges Realms and the Party into one tree. Each realm lists the
+sessions in its main checkout, then its worktrees, each named by its quest, with their sessions under
+them. Followers stay under their leader and say which realm they work in. Realms sort by their most
+urgent session, and a space outside any repo is a Tavern.
+
 ### Followers and summons
 
 Agents can start helper agents. A helper that runs in its own terminal is a **follower**: it nests under its
@@ -80,10 +98,14 @@ leader, wearing its own sprite and the name its leader's class gives it. A Cleri
 **acolytes**, a Wizard's are **apprentices**, a Warlock's are **imps**. Quick built-in subagents that come
 and go are **summons**, and they show up in the spellbook instead.
 
-A follower that is a full session of its own wears its own hero: its row shows that hero's icon and name,
+A follower that is a full session of its own wears its own hero, rolled in its leader's class (a
+Rogue's helpers are Rogues; race and name still roll): its row shows that hero's icon and name,
 and the realm it works in. Click a follower without a pane to peek at it. The peek's **Keep as tab** puts
 it beside its leader, and **Keep in <realm>** (or **Own realm**) puts it in the space for its own folder.
-Either way it stays under its leader in the party.
+Either way it stays under its leader in the party. Right-click a follower to go to or peek at it, keep it,
+or dismiss it (a second click confirms). A follower alone in a `bin/worktree` checkout can also be dismissed
+together with `worktree down`. Each session's terminal carries its hero's name as the `dungeon.hero`
+label, so an agent can tell which helper is "Ellywick" (`hc get <t>`).
 
 ![Realms and followers](docs/legend.png)
 

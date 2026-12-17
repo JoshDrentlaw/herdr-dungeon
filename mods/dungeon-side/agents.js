@@ -8,7 +8,7 @@ import { questsFor } from "./quests.js";
 // Dungeon: "watching" is ours, not Herdr's: Claude Code reports working while it only waits on a
 // monitor or background task ("1 monitor still running"). It sorts between working and idle.
 const rank = { blocked: 4, done: 3, working: 2, watching: 1.5, idle: 1 };
-const urgency = status => rank[status] ?? 0;
+export const urgency = status => rank[status] ?? 0;
 const sections = { blocked: "Needs you", done: "Done", working: "Working", watching: "On watch", idle: "Idle" };
 const WAITING = /still running/i;
 // A status's color; watching borrows the theme's teal.
@@ -57,6 +57,12 @@ function age(ms) {
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
+
+// A follower in a dialog: the dungeon-peek bar (its name, how it's doing, keep buttons) over its terminal.
+// look: { name, color, icon, leader } as its row draws them.
+export const peekAt = (address, look) => openOverlay({ kind: "dialog", width: 0.5, height: 0.8, layout: { type: "column", children: [
+  { type: "block", size: { px: 40 }, content: { mod: "dungeon-peek", props: { terminal: address, ...look } } },
+  { type: "block", content: { terminal: address } }] } });
 
 // `dim`: idle and unfocused, drawn muted instead of in the class color.
 const classIcon = (address, size, t, dim = false) => {
@@ -215,9 +221,10 @@ export class AgentList {
     // 24 px = the 12 px pixel art at exactly 2x, so it stays crisp; it spans both lines.
     const pic = classIcon(a.address, 24, t, resting);
     const full = byPriority || a.pinned;
-    const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
-    // Line 2: the session's own title, under the space name. Grouped by space, line 1 is already it.
-    const sub = full ? detail : null;
+    // Line 2: the session's own title, under the space name. In the combined sidebar the realm row above
+    // already says where, so line 1 is the name alone and line 2 the title.
+    const title = full ? a.space_name || label : "";
+    const sub = full ? detail : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
     const line1 = h_flex().min_w(0).items_center().gap(6)
       .child(div().flex_none().text_size(L() *12.5).text_color(resting ? t.muted : t[CLASS_COLORS[classOf(a.address)]] ?? t.foreground).child(nameOf(a.address)))
@@ -264,14 +271,13 @@ export class AgentList {
     // Its realm, when it works in a space other than its leader's.
     const spaceOf = address => { const tab = panes().find(p => p.terminal === address)?.tab; return tab && spaces().find(s => s.tabs.some(c => c.id === tab)); };
     const own = spaceOf(k.address), realm = own && own.id !== spaceOf(root)?.id ? own.name : null;
-    const leader = `${nameOf(root)}'s ${follower}`;
-    const peek = () => openOverlay({ kind: "dialog", width: 0.5, height: 0.8, layout: { type: "column", children: [
-      { type: "block", size: { px: 40 }, content: { mod: "dungeon-peek", props: { terminal: k.address, name, color, icon, leader } } },
-      { type: "block", content: { terminal: k.address } }] } });
+    const leader = `${nameOf(root)}'s ${follower}`, look = { name, color, icon, leader };
     return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
       .tooltip(`${leader}: ${name}${k.template ? ` (${k.template})` : ""}${realm ? ` · in ${realm}` : ""}`)
-      .on_click(() => listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : peek())
+      .on_click(() => listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : peekAt(k.address, look))
+      .on_mouse_down("right", () => openOverlay({ mod: "dungeon-side", kind: "popup", width: 300, height: 200,
+        props: { menu: "follower", address: k.address, leader: k.parent, look } }))
       .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(line), el => el.border_l(1.5).border_color(t.input))
         .when(line === "└" || line === "├", el => el.border_b(1.5).rounded_bl(6))))
@@ -282,7 +288,9 @@ export class AgentList {
       .child(mark(t, status, byPriority));
   }
 
-  rows(t, rail) {
+  // What both sidebars need: the agents (with "watching"), their helper trees and each one's status
+  // including its helpers'. `nested`: helpers that are agents too, drawn under their leader.
+  context() {
     const all = terminals();
     if (this.persist) this.restorePins(all);
     const reports = new Map(all.map(k => [k.address, k.report?.msg]));
@@ -320,6 +328,21 @@ export class AgentList {
       .reduce((top, next) => urgency(next) > urgency(top) ? next : top, null);
     const now = Date.now();
     this.track(list, now);
+    return { list, listed, helpers, nested, status, now };
+  }
+
+  // A leader's row and, unless folded, its followers' rows. `full`: line 1 is the space, line 2 the title.
+  members(t, ctx, a, titles, shown, full) {
+    const kids = ctx.helpers.get(a.address);
+    const forced = kids.some(k => k.status === "blocked");
+    // Until the person chooses, the layout's option decides; a helper that needs you always shows.
+    const folded = (helperChoices()[a.address] ?? layoutOptions().helpers === "folded") && !forced;
+    return [this.row(t, a, titles.get(a.address), kids, ctx.now, full, folded, forced),
+      ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, ctx.listed, full)))];
+  }
+
+  rows(t, rail) {
+    const ctx = this.context(), { list, nested, status } = ctx;
     const top = list.filter(a => rail || a.pinned || !nested.has(a.address)).map(a => ({ agent: a, state: status(a) }));
     // Guild Hall: always by urgency, then grouped under quests (no pins, no grouping by space).
     const byPriority = true;
@@ -363,16 +386,8 @@ export class AgentList {
         .child(div().flex_1())
         .when(!open, el => el.child(div().text_color(t.dim).child(String(members.length))).when(state !== "idle", el => el.child(mark(t, state, true))))
         .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).flex_none().text_color(t.dim));
-      const choices = helperChoices();
       // A quest is a block: a rule above it (after the first), its members on a thread under the header.
-      const rows = open ? members.flatMap(({ agent: a }) => {
-        const kids = helpers.get(a.address);
-        const forced = kids.some(k => k.status === "blocked");
-        // Until the person chooses, the layout's option decides; a helper that needs you always shows.
-        const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
-        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced),
-          ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority)))];
-      }) : [];
+      const rows = open ? members.flatMap(({ agent: a }) => this.members(t, ctx, a, titles, shown, byPriority)) : [];
       return v_flex().id(`quest-group-${id}`).flex_none().pt(4).pb(2)
         .when(gi > 0, el => el.mt(4).border_t(1).border_color(t.border))
         .child(header)

@@ -82,6 +82,18 @@ const cases = [
       ["bond: roles aren't offered to other sessions", !others.includes("m") && !others.includes("house")],
       ["bond: a hero has one bond, so a new one replaces it", moved.bonds.infra === "m" && !("morg" in moved.bonds)],
       ["bond: null unbonds", !("morg" in unbonded.bonds)],
+      // t8 and t9 are t2's followers (t2 wears Morg, a Sorcerer); t9 is listed before t2 and still follows it.
+      ...(() => {
+        const f = m.settle(s, new Set([...Object.keys(s.worn), "t8", "t9"]), { t9: 95, t2: 30, t8: 90 }, { t2: "morg" }, { t8: "t2", t9: "t2" });
+        const t8 = f.roster[f.worn.t8.id], t9 = f.roster[f.worn.t9.id];
+        // A leader new in the same scan as its five followers, which are listed first: it still rolls first.
+        const kids = ["k1", "k2", "k3", "k4", "k5"];
+        const n = m.settle({ since: 0, roster: {}, worn: {} }, new Set(["L", ...kids]),
+          { ...Object.fromEntries(kids.map((k, i) => [k, 60 + i])), L: 50 }, {}, Object.fromEntries(kids.map(k => [k, "L"])));
+        const lead = n.roster[n.worn.L.id].cls;
+        return [["a follower rolls its leader's class", t8.cls === "Sorcerer" && t9.cls === "Sorcerer" && t8.seed !== "m"],
+          ["a leader new in the same scan rolls before its followers", kids.every(k => n.roster[n.worn[k].id].cls === lead)]];
+      })(),
       ["bond: the sheet's role line names the agent", under(s, () => [m.roleOf("t1"), m.roleOf("t3"), m.roleOf("t4"), m.roleOf("t5")].join()) === "morg,morg,house,"],
     ];
   })(),

@@ -99,9 +99,12 @@ export default class Tabs extends View {
     // /recruit asks for a bond by labelling its own terminal dungeon.bond=<agent>: the hero that session
     // wears is bonded to that agent, then the label is cleared.
     const asks = {};
+    // Each agent's terminal carries its hero's name as dungeon.hero, so agents can tell who is who:
+    // `hc get <t>` shows it (a leader asked to dismiss "Ellywick" finds the right helper).
+    const labelled = {};
     for (const a of agents()) {
       let fg = null, born = null;
-      try { const t = JSON.parse((await hc(["get", a.address, "--json"]))?.stdout ?? ""); fg = t.foreground; born = t.created_ms; if (/^[A-Za-z0-9_-]+$/.test(t.labels?.["dungeon.bond"] ?? "")) asks[a.address] = t.labels["dungeon.bond"]; } catch {}
+      try { const t = JSON.parse((await hc(["get", a.address, "--json"]))?.stdout ?? ""); fg = t.foreground; born = t.created_ms; labelled[a.address] = t.labels?.["dungeon.hero"] ?? ""; if (/^[A-Za-z0-9_-]+$/.test(t.labels?.["dungeon.bond"] ?? "")) asks[a.address] = t.labels["dungeon.bond"]; } catch {}
       if (!fg?.pid) continue;
       const read = async pid => { try { return JSON.parse(await readTextFile(`${appHome()}/data/dungeon-tabs/xp/${pid}.json`) ?? "null"); } catch { return null; } };
       let file = await read(fg.pid);
@@ -116,10 +119,15 @@ export default class Tabs extends View {
       if (born != null) borns[a.address] = born;
     }
     const saved = shared("dungeon.heroes");
-    let heroes = settle(saved, new Set(terminals().filter(t => t.state === "live").map(t => t.address)), borns, agentOf);
+    let heroes = settle(saved, new Set(terminals().filter(t => t.state === "live").map(t => t.address)), borns, agentOf,
+      Object.fromEntries(terminals().filter(t => t.parent).map(t => [t.address, t.parent])));
     for (const [address, agent] of Object.entries(asks)) if (heroes.worn[address]) heroes = bond(heroes, heroes.worn[address].id, agent);
     if (!checking() && JSON.stringify(heroes) !== JSON.stringify(saved)) setShared("dungeon.heroes", heroes);
     if (!checking()) for (const address of Object.keys(asks)) hc(["label", address, "dungeon.bond="]).catch(() => {});
+    if (!checking()) for (const [address, now] of Object.entries(labelled)) {
+      const name = heroes.worn[address] ? nameOf(address) : "";
+      if (name !== now) hc(["label", address, `dungeon.hero=${name}`]).catch(() => {});
+    }
     // The Sheet panel (dungeon-sheet) reads the same data.
     if (JSON.stringify(xp) !== JSON.stringify(this.xp)) { this.xp = xp; cx.notify(); if (!checking()) setShared("dungeon.xp", xp); }
     // A session's /rename names its tab (and so the sheet's heading), once per name per tab: a rename by hand

@@ -32,13 +32,20 @@ the sidebar, tabs and pane headers scale with the Label size option instead.
    icon, a color or letter mark, and the sprites of the sessions whose terminal is there.
 4. **Party** (weight 1, min 90): the agents grouped under **quests** (a ticket key such as `ABC-123`
    found in the branch, session title or tab name), PR reviews as bounties, the rest in the **Tavern**.
+   A quest's title is the quest hook's answer (`quests.js askQuests`: `~/.config/herdr-app/quest <id>`,
+   first stdout line, asked every 10 min per id from a 60 s sidebar timer, shared as `dungeon.quests`),
+   else the branch's words after its key; never the session's label. Examples in `quests/` (jira, github).
    Each row: the character's sprite in its class color, "Name the Race Class", and a cast bar. Helper
    agents nest under their leader as **followers** with a follower icon and a word from the leader's
-   class (a Wizard's apprentice, a Cleric's acolyte, a Warlock's imp). A follower wearing a hero of its
+   class (a Wizard's apprentice, a Cleric's acolyte, a Warlock's imp). A follower rolls its leader's class (party.js settle gets `parents`). A follower wearing a hero of its
    own shows that hero's class icon, name and color, plus its realm when that isn't its leader's.
    Clicking a paneless follower opens a dialog (half width, 80% tall): the `dungeon-peek` bar (40px)
    over its terminal, with Keep as tab (`terminal.keep` in the leader's space) and Keep in <realm> /
    Own realm (the move: park, then `herdr.space` labels for the space whose folder is its cwd, or a new one).
+   Right-click a follower: Go to / Peek, Keep as tab, Keep in <realm> / Own realm, Dismiss (`hc kill`,
+   `hc wait`, `hc rm`; a second click confirms) and, for a follower alone in a ~/dev/wt-N checkout,
+   Dismiss and worktree down (in a "down" tab beside its leader). `dungeon-tabs` labels every agent's
+   terminal `dungeon.hero=<hero name>` on its scan.
 5. **Footer** (32px).
 
 **Work area**: a **tab row** (72px) of inventory-card tabs, one per tab, with the session's sprite; a
@@ -90,7 +97,12 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   for aid*, and a simple yes/no prompt gets **Yes** / **No** buttons that answer it in place.
 - **New sessions open their character sheet** in the side panel.
 - Layout options (Settings > Look): pane gaps, sidebar button (fold to rail / hide), space marks (color /
-  letter), helpers (shown / folded) and **Label size** (100–160%), which scales the sidebar's text.
+  letter), helpers (shown / folded), **Sidebar** (separate / combined) and **Label size** (100–160%),
+  which scales the sidebar's text. Sidebar swaps which blocks show: `spaces` + `agents` (Separate), or one
+  `realms` block (part `realms`, `realms.js`). Combined uses the realm list's rows with two hooks:
+  `arrange` sorts realm groups by their most urgent member and names worktree rows by their members'
+  quest; `compose` puts each row's leaders (and their followers) under it. A space outside any repo shows
+  the tavern icon; leaders no row holds go in a Tavern group at the end. `checks/realms-check.mjs`.
 
 ## Built from
 
@@ -113,7 +125,8 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   `layoutOptions()`, `openOverlay`, `run` (`space.close`, `tab.new`, `agent.focus` …).
 - Programs: `git` (reads toplevel, branch, status, diff, ahead/behind; the Changes panel's Commit button
   runs `git add -A` and `git commit`) and `hc` (`read`, `keys` to answer a toast's Yes/No, `get`, `label`
-  to pin, to move a session and to clear a `dungeon.bond` request, `machine ls` / `add` / `rm` from the Realms menu, `exec pgrep`). No network.
+  to pin, to move a session and to clear a `dungeon.bond` request, `machine ls` / `add` / `rm` from the Realms menu, `exec pgrep`), and the person's optional quest hook
+  (the only path to the network: whatever their hook calls).
 
 ## Watch out
 

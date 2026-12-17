@@ -192,6 +192,46 @@
         }
       ]
     },
+    "sidebar_view": {
+      "kind": "choice",
+      "label": "Sidebar",
+      "description": "Realms and Party as two lists, or one tree: each realm with its party under it.",
+      "default": "separate",
+      "choices": [
+        {
+          "value": "separate",
+          "label": "Separate"
+        },
+        {
+          "value": "combined",
+          "label": "Combined"
+        }
+      ],
+      "set": {
+        "separate": {
+          "spaces": {
+            "hidden": false
+          },
+          "agents": {
+            "hidden": false
+          },
+          "realms": {
+            "hidden": true
+          }
+        },
+        "combined": {
+          "spaces": {
+            "hidden": true
+          },
+          "agents": {
+            "hidden": true
+          },
+          "realms": {
+            "hidden": false
+          }
+        }
+      }
+    },
     "helpers": {
       "kind": "choice",
       "label": "Helpers",
@@ -302,6 +342,21 @@
                 "weight": 1
               },
               "min": 90
+            },
+            {
+              "id": "realms",
+              "type": "block",
+              "content": {
+                "mod": "dungeon-side",
+                "props": {
+                  "part": "realms"
+                }
+              },
+              "size": {
+                "weight": 2
+              },
+              "min": 90,
+              "hidden": true
             }
           ],
           "divider": {

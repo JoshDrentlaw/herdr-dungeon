@@ -1,0 +1,57 @@
+#!/bin/bash
+# Quest hook for Jira tickets: `quest MOSS-8746` prints the ticket's summary. Link it into place with
+#   ln -s quests/jira ~/.config/herdr-app/quest
+# PRs ("PR 11167") aren't Jira's, so it prints nothing for them and the sidebar keeps the branch's words.
+#
+# The token lives in the OS keyring (secret-tool on Linux, Keychain on macOS), not in a file your agents can
+# read. Use a scoped token that can only read tickets. A JIRA_TOKEN line in the config file still works,
+# for machines with no keyring, but anything running as you can read that file.
+set -euo pipefail
+conf="${QUEST_JIRA:-$HOME/.config/herdr-dungeon/jira}"
+[[ "${1:-}" =~ ^[A-Z][A-Z0-9]+-[0-9]+$ ]] || exit 1
+
+help() {
+  if [[ "$(uname)" == Darwin ]]; then
+    store='security add-generic-password -s herdr-dungeon -a jira -w'
+  else
+    store='secret-tool store --label "Jira quest" service herdr-dungeon account jira'
+    command -v secret-tool >/dev/null || store="sudo apt install libsecret-tools   (or your distro's libsecret package)
+       $store"
+  fi
+  cat >&2 <<HELP
+$1 Set it up once:
+  1. Create a scoped API token that can only read tickets: at
+     https://id.atlassian.com/manage-profile/security/api-tokens choose "Create API token with scopes",
+     app Jira, scope read:jira-work.
+  2. Put it in your keyring (it asks for the token, so it never shows on screen):
+       $store
+  3. Put your site, email and the site's cloud id (no token) in $conf:
+       JIRA_SITE=yourcompany.atlassian.net
+       JIRA_EMAIL=you@example.com
+       JIRA_CLOUD_ID=<the cloudId from: curl https://yourcompany.atlassian.net/_edge/tenant_info>
+     (Leave out JIRA_CLOUD_ID only for a classic, unscoped token.)
+Then try: $0 $2
+HELP
+  exit 2
+}
+
+[[ -r "$conf" ]] || help "No Jira settings yet." "$1"
+# shellcheck disable=SC1090
+source "$conf"
+[[ -n "${JIRA_SITE:-}" && -n "${JIRA_EMAIL:-}" ]] || help "$conf needs JIRA_SITE and JIRA_EMAIL." "$1"
+
+token=""
+if [[ "$(uname)" == Darwin ]]; then token="$(security find-generic-password -s herdr-dungeon -a jira -w 2>/dev/null || true)"
+elif command -v secret-tool >/dev/null; then token="$(secret-tool lookup service herdr-dungeon account jira 2>/dev/null || true)"; fi
+token="${token:-${JIRA_TOKEN:-}}"
+[[ -n "$token" ]] || help "No Jira token in your keyring." "$1"
+
+# Scoped tokens go through Atlassian's API gateway, which needs the site's cloud id; classic tokens use the site.
+api="https://$JIRA_SITE"
+if [[ -n "${JIRA_CLOUD_ID:-}" ]]; then api="https://api.atlassian.com/ex/jira/$JIRA_CLOUD_ID"; fi
+
+# The login goes to curl on stdin, never on its command line, where `ps` would show it to anyone on the machine.
+esc() { local s="${1//\\/\\\\}"; printf '%s' "${s//\"/\\\"}"; }
+printf 'user = "%s:%s"\n' "$(esc "$JIRA_EMAIL")" "$(esc "$token")" |
+  curl -sf --max-time 10 -K - -H "Accept: application/json" "$api/rest/api/3/issue/$1?fields=summary" |
+  jq -er '.fields.summary'

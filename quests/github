@@ -1,0 +1,8 @@
+#!/bin/bash
+# Quest hook for GitHub: `quest "PR 123"` prints the pull request's title, from the repo the session is in.
+# Needs the gh CLI, logged in. Link it into place with
+#   ln -s quests/github ~/.config/herdr-app/quest
+# GitHub issues have no KEY-123 names, so tickets come only from another tracker (see quests/jira).
+set -euo pipefail
+[[ "${1:-}" =~ ^PR\ ([0-9]+)$ ]] || exit 1
+gh pr view "${BASH_REMATCH[1]}" --json title -q .title

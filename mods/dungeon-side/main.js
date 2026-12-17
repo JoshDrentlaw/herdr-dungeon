@@ -1,9 +1,11 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, openOverlay, props, run, shared, spaces, theme, updates, window } from "herdr";
-import { AgentList } from "./agents.js";
+import { agents, checking, terminals, keys, layout, openOverlay, props, run, shared, spaces, theme, updates, window } from "herdr";
+import { AgentList, labelsFor } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
+import { realmRows } from "./realms.js";
+import { askQuests, questsFor } from "./quests.js";
 import { coins, coinText } from "./party.js";
 import { SUPPLIES, fills, warning, iconFor } from "./supplies.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
@@ -19,6 +21,23 @@ export default class SheetSide extends View {
       this.scroll = ScrollHandle.new();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
+    } else if (this.part === "realms") {
+      // ponytail: its own realm and party lists, beside the Separate blocks' (alive once shown); one git poll
+      // per shown copy, fine for a handful of spaces.
+      this.spaces = new SpaceList(cx, persist);
+      this.agents = new AgentList(cx, persist);
+      this.scroll = ScrollHandle.new();
+    }
+    // Quest titles from the quest hook (quests.js askQuests), for the lists that show quests.
+    if (persist && this.agents) {
+      const ask = cx => cx.spawn(async () => {
+        const list = agents(), cwd = new Map(terminals().map(t => [t.address, t.cwd]));
+        const ids = new Map();
+        for (const [address, q] of questsFor(list, labelsFor(list))) if (!ids.has(q.id)) ids.set(q.id, cwd.get(address));
+        await askQuests(ids);
+      });
+      ask(cx);
+      cx.timer.every(60000, cx => { if (window()?.visible) ask(cx); });
     }
   }
 
@@ -141,10 +160,13 @@ export default class SheetSide extends View {
     cx.notify();
   }
 
-  spaceList(t, narrow, mac, width) {
+  spaceList(t, narrow, mac, width, combined = false) {
     const searchRow = mac && !narrow && !window()?.fullscreen;
     const allSpaces = spaces();
-    const spaceRows = this.spaces.rows(t, narrow, allSpaces);
+    // Combined: the party under its realms; on the rail, the realm marks and then the party's.
+    const spaceRows = !combined ? this.spaces.rows(t, narrow, allSpaces)
+      : narrow ? [...this.spaces.rows(t, true, allSpaces), ...this.agents.rows(t, true)]
+      : realmRows(this.spaces, this.agents, t, allSpaces);
     const active = allSpaces.find(s => s.active)?.id;
     if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt || this.narrow !== narrow) {
       this.revealed = active;
@@ -157,7 +179,7 @@ export default class SheetSide extends View {
         if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
       })
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
-      .child(this.heading(t, narrow ? "" : "Realms").mt(1).mx(narrow ? 0 : 8)
+      .child(this.heading(t, narrow ? "" : combined ? h_flex().gap(6).child("Realms ·").child(this.agentsTitle(t)) : "Realms").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
         .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
@@ -197,6 +219,7 @@ export default class SheetSide extends View {
       case "foot": return this.footer(t, narrow);
       case "treasury": return this.treasury(t, narrow);
       case "agents": return this.agents ? this.agentList(t, narrow) : div().size_full();
+      case "realms": return this.spaces ? this.spaceList(t, narrow, window()?.platform === "macos", width, true) : div().size_full();
       default: return this.spaces ? this.spaceList(t, narrow, window()?.platform === "macos", width) : div().size_full();
     }
   }
