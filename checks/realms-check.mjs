@@ -2,7 +2,7 @@
 // their most urgent member, keep space order on a tie, and worktree rows take their members' quest.
 const src = (await import("fs")).readFileSync(new URL("../mods/dungeon-side/realms.js", import.meta.url).pathname, "utf8")
   .replace(/^import .*$/gm, "");
-const { arrange } = await import("data:text/javascript," + encodeURIComponent(src));
+const { arrange, fold } = await import("data:text/javascript," + encodeURIComponent(src));
 const fail = m => { throw new Error(m); };
 // Three realms: herdr-app (idle), mossbros.loc with two worktrees (one blocked), docker (idle).
 const rows = [
@@ -23,4 +23,12 @@ if (out.find(r => r.id === "mossbros").quest) fail("a hall row has no quest, eve
 // All equal: space order stays.
 const calm = arrange(rows, r => members[r.id], () => null, () => 1).map(r => r.id).join(",");
 if (calm !== "herdr-app,mossbros,wt-1,wt-2,docker") fail(`equal realms keep order: ${calm}`);
-console.log("all 4 passed");
+// Folding mossbros hides its two worktree rows and carries them; a realm row counts its worktrees either way.
+const shut = fold(calm.split(",").map(id => rows.find(r => r.id === id)), k => k === "mossbros");
+const ids = shut.map(r => r.id).join(","), moss = shut.find(r => r.id === "mossbros");
+if (ids !== "herdr-app,mossbros,docker") fail(`a folded realm hides its worktrees: ${ids}`);
+if (moss.inside.map(r => r.id).join() !== "wt-1,wt-2") fail("a folded realm carries its worktrees (their party stays counted)");
+const open = fold(rows, () => false);
+if (open.find(r => r.id === "mossbros").kids !== 2 || open.find(r => r.id === "docker").kids !== 0) fail("a realm row counts its worktrees");
+if (open.map(r => r.id).join() !== rows.map(r => r.id).join()) fail("nothing folded hides nothing");
+console.log("all 8 passed");

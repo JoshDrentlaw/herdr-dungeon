@@ -26,6 +26,24 @@ export function arrange(rows, membersOf, questOf, urgencyOf) {
   return groups.sort((a, b) => b.top - a.top).flatMap(g => g.rows);
 }
 
+// A row's fold key: its space, or a visitor row's worktree folder.
+export const foldKey = r => r.visit ? `visit:${r.g?.top}` : r.w?.id ?? r.id;
+// Folding: a folded realm row drops its worktree rows and carries them as `inside`; every realm row says how
+// many worktree rows it heads (`kids`), so it knows it can fold even when they're hidden.
+export function fold(rows, isFolded) {
+  const out = [];
+  let head = null;
+  for (const r of rows) {
+    if (r.tree && head) {
+      head.kids++;
+      if (isFolded(foldKey(head))) { head.inside.push(r); continue; }
+    }
+    if (!r.tree) head = { ...r, kids: 0, inside: [] };
+    out.push(r.tree ? r : head);
+  }
+  return out;
+}
+
 export function realmRows(spacesList, agentList, t, sp) {
   const ctx = agentList.context();
   const leaders = ctx.list.filter(a => !ctx.nested.has(a.address));
@@ -36,11 +54,31 @@ export function realmRows(spacesList, agentList, t, sp) {
   const thread = (el, ml, addresses) => addresses.length ? el.child(v_flex().ml(ml).pl(2).border_l(1).border_color(t.border)
     .children(addresses.flatMap(a => agentList.members(t, ctx, byAddress.get(a), titles, shown, false)))) : el;
 
-  spacesList.arrange = rows => arrange(rows, membersOf, a => quests.get(a), a => urgency(ctx.status(byAddress.get(a))));
+  // Folds (realm rows and worktree rows; a leader's followers fold in agents.js), kept across restarts.
+  if (!spacesList.realmFolds) try { spacesList.realmFolds = new Set(JSON.parse(localStorage.getItem("realms.folded") ?? "[]")); } catch { spacesList.realmFolds = new Set(); }
+  const folds = spacesList.realmFolds;
+  const status = a => ctx.status(byAddress.get(a));
+  spacesList.arrange = rows => fold(arrange(rows, membersOf, a => quests.get(a), a => urgency(status(a))), k => folds.has(k));
   spacesList.compose = (r, el) => {
-    const members = membersOf(r);
-    drawn.push(...members);
-    return thread(v_flex().flex_none().child(el), r.tree ? 30 : 15, members);
+    const members = membersOf(r), key = foldKey(r), folded = folds.has(key);
+    const hidden = folded ? [...members, ...(r.inside ?? []).flatMap(membersOf)] : [];
+    // Folded sessions still count for agent.next/prev, in tree order, and stay out of the Tavern.
+    drawn.push(...members, ...(r.inside ?? []).flatMap(membersOf));
+    if (!members.length && !r.kids) return thread(v_flex().flex_none().child(el), 0, []);
+    const worst = hidden.map(status).sort((a, b) => urgency(b) - urgency(a))[0];
+    const color = worst && worst !== "idle" ? (worst === "watching" ? t.ansi6 : t[worst] ?? t.dim) : t.dim;
+    const toggle = h_flex().id(`realm-fold-${key}`).flex_none().gap(2).px(4).items_center().rounded(4).cursor_pointer()
+      .text_size(L() * 11.5).text_color(color).hover(s => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(folded ? "Show" : r.tree ? "Hide its party" : "Hide its quests and party")
+      .on_click((_e, cx) => {
+        folded ? folds.delete(key) : folds.add(key);
+        localStorage.setItem("realms.folded", JSON.stringify([...folds]));
+        cx.notify();
+      })
+      .when(folded && hidden.length > 0, b => b.child(String(hidden.length)))
+      .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11));
+    const line = h_flex().flex_none().items_center().child(div().flex_1().min_w(0).child(el)).child(toggle);
+    return thread(v_flex().flex_none().child(line), r.tree ? 30 : 15, folded ? [] : members);
   };
   const rows = spacesList.rows(t, false, sp);
 
