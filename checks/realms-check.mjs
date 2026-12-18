@@ -2,7 +2,7 @@
 // their most urgent member, keep space order on a tie, and worktree rows take their members' quest.
 const src = (await import("fs")).readFileSync(new URL("../mods/dungeon-side/realms.js", import.meta.url).pathname, "utf8")
   .replace(/^import .*$/gm, "");
-const { arrange, fold } = await import("data:text/javascript," + encodeURIComponent(src));
+const { arrange, fold, dropFollowerRows } = await import("data:text/javascript," + encodeURIComponent(src));
 const fail = m => { throw new Error(m); };
 // Three realms: herdr-app (idle), mossbros.loc with two worktrees (one blocked), docker (idle).
 const rows = [
@@ -31,4 +31,12 @@ if (moss.inside.map(r => r.id).join() !== "wt-1,wt-2") fail("a folded realm carr
 const open = fold(rows, () => false);
 if (open.find(r => r.id === "mossbros").kids !== 2 || open.find(r => r.id === "docker").kids !== 0) fail("a realm row counts its worktrees");
 if (open.map(r => r.id).join() !== rows.map(r => r.id).join()) fail("nothing folded hides nothing");
-console.log("all 8 passed");
+// A worktree held only by followers goes (their lines name it); one with a leader too, a realm row, or an
+// empty one stays.
+const held = { "wt-1": ["ragnor"], "wt-2": ["ragnor", "cinder"], mossbros: ["moth"], docker: [] };
+const kept = dropFollowerRows([...rows, { id: "wt-3", tree: true }], r => held[r.id] ?? [], a => ["ragnor", "moth"].includes(a)).map(r => r.id).join();
+if (kept.includes("wt-1")) fail(`a followers-only worktree row goes: ${kept}`);
+if (!kept.includes("wt-2")) fail(`a worktree with a leader stays: ${kept}`);
+if (!kept.includes("wt-3")) fail(`an empty worktree row stays: ${kept}`);
+if (!kept.includes("mossbros")) fail(`a realm row stays even with only followers: ${kept}`);
+console.log("all 12 passed");

@@ -26,6 +26,11 @@ export function arrange(rows, membersOf, questOf, urgencyOf) {
   return groups.sort((a, b) => b.top - a.top).flatMap(g => g.rows);
 }
 
+// A worktree row whose sessions are all followers: their lines under the leader already name it, so it goes.
+// A row with no sessions at all stays (a fresh space, a shell).
+export const dropFollowerRows = (rows, sessionsIn, isFollower) =>
+  rows.filter(r => { const all = r.tree && !r.visit ? sessionsIn(r) : []; return !all.length || !all.every(isFollower); });
+
 // A row's fold key: its space, or a visitor row's worktree folder.
 export const foldKey = r => r.visit ? `visit:${r.g?.top}` : r.w?.id ?? r.id;
 // Folding: a folded realm row drops its worktree rows and carries them as `inside`; every realm row says how
@@ -58,7 +63,7 @@ export function realmRows(spacesList, agentList, t, sp) {
   if (!spacesList.realmFolds) try { spacesList.realmFolds = new Set(JSON.parse(localStorage.getItem("realms.folded") ?? "[]")); } catch { spacesList.realmFolds = new Set(); }
   const folds = spacesList.realmFolds;
   const status = a => ctx.status(byAddress.get(a));
-  spacesList.arrange = rows => fold(arrange(rows, membersOf, a => quests.get(a), a => urgency(status(a))), k => folds.has(k));
+  spacesList.arrange = rows => fold(arrange(dropFollowerRows(rows, r => spacesList.party?.get(r.w.id) ?? [], a => ctx.nested.has(a)), membersOf, a => quests.get(a), a => urgency(status(a))), k => folds.has(k));
   spacesList.compose = (r, el) => {
     const members = membersOf(r), key = foldKey(r), folded = folds.has(key);
     const hidden = folded ? [...members, ...(r.inside ?? []).flatMap(membersOf)] : [];
