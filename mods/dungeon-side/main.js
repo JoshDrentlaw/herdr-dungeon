@@ -1,10 +1,10 @@
-import { View, div, image } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, terminals, keys, layout, openOverlay, props, run, shared, spaces, theme, updates, window } from "herdr";
+import { agents, checking, terminals, keys, layout, openOverlay, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
 import { AgentList, labelsFor } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
-import { realmRows } from "./realms.js";
+import { realmRows, filterOf, filtering, filterText } from "./realms.js";
 import { askQuests, questsFor } from "./quests.js";
 import { coins, coinText } from "./party.js";
 import { SUPPLIES, fills, warning, iconFor } from "./supplies.js";
@@ -150,6 +150,37 @@ export default class SheetSide extends View {
       .child(settings);
   }
 
+  // Combined: the view menu (fold all, filter), with how many party members are in each state now.
+  openView() {
+    const ctx = this.agents.context(), counts = {};
+    for (const a of ctx.list) if (!ctx.nested.has(a.address)) { const s = ctx.status(a); counts[s] = (counts[s] ?? 0) + 1; }
+    openOverlay({ mod: "dungeon-side", kind: "popup", width: Math.round(240 * Math.min(L(), 1.3)), height: Math.round(445 * L()), props: { menu: "realm-view", counts } });
+  }
+
+  viewButton(t) {
+    const on = filtering(filterOf(shared("realms.filter")));
+    return h_flex().id("realm-view").size(26).flex_none().items_center().justify_center().rounded(7)
+      .text_color(on ? t.accent : t.dim).hover(s => s.bg(t.hover).text_color(on ? t.accent : t.foreground)).cursor_pointer()
+      .tooltip(on ? "Filtered: fold all, filter" : "Fold all, filter")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => this.openView())
+      .child(svg("mods/dungeon-side/filter.svg").size(15).flex_none());
+  }
+
+  // Under the heading while a filter is on: what it shows, and an x to clear it.
+  filterLine(t) {
+    const f = filterOf(shared("realms.filter"));
+    if (!filtering(f)) return null;
+    return h_flex().id("realm-filter").h(24).flex_none().mx(8).px(8).gap(6).items_center().rounded(6)
+      .bg(t.accent + "1f").text_size(L() * 11.5).text_color(t.accent).cursor_pointer().hover(s => s.bg(t.accent + "33"))
+      .tooltip("Showing only these party members. Click to change.").on_click(() => this.openView())
+      .child(svg("mods/dungeon-side/filter.svg").size(12).flex_none())
+      .child(div().flex_1().min_w(0).truncate().child(filterText(f)))
+      .child(h_flex().id("realm-filter-clear").size(18).flex_none().items_center().justify_center().rounded(4)
+        .hover(s => s.bg(t.accent + "40")).tooltip("Clear filter")
+        .on_click((_e, cx) => { cx.stop_propagation(); setShared("realms.filter", null); })
+        .child(icon("x", 12)));
+  }
+
   revealSpace() {
     if (this.spaces.activeAt >= 0) this.scroll.scroll_to_item(this.spaces.activeAt);
   }
@@ -181,7 +212,10 @@ export default class SheetSide extends View {
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
       .child(this.heading(t, narrow ? "" : combined ? h_flex().gap(6).child("Realms ·").child(this.agentsTitle(t)) : "Realms").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
-        .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))
+        .child(h_flex().flex_none().gap(1).items_center()
+          .when(combined && !narrow, el => el.child(this.viewButton(t)))
+          .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new")))))
+      .when(combined && !narrow && Boolean(this.filterLine(t)), el => el.child(this.filterLine(t)))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {

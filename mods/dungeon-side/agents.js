@@ -101,6 +101,9 @@ function helperChoices() {
   } catch { return {}; }
 }
 const saveHelperChoices = choices => localStorage.setItem("helpers.folded", JSON.stringify(choices));
+// Fold (or show) the helpers of every agent in `addresses` at once: the view menu's fold-all.
+export const setHelperFolds = (addresses, folded) =>
+  saveHelperChoices({ ...helperChoices(), ...Object.fromEntries(addresses.map(a => [a, folded])) });
 
 export class AgentList {
   constructor(cx, persist) {

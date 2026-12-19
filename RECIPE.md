@@ -106,6 +106,7 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   `arrange` keeps the space order and names worktree rows by their members' quest (dragging a realm row
   runs `space.move`; in Combined, worktree rows neither drag nor take drops, and follow their realm); `compose` puts each row's leaders (and their followers) under it. A space outside any repo shows
   the tavern icon; leaders no row holds go in a Tavern group at the end. `checks/realms-check.mjs`.
+  Combined's heading has a filter button (`filter.svg`) opening the `realm-view` popup (menus.js). Fold-alls go out as shared `realms.do` `{action, n}` (`open` / `realms` / `quests` / `followers`; the sidebar ignores one older than itself); the filter is shared `realms.filter` `{states, age}`, matched on a leader's status with its followers counted and its `since`. Filtered-out sessions still follow the shown ones in `setAgentOrder`.
 
 ## Built from
 

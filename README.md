@@ -94,6 +94,11 @@ worktrees and sessions), a worktree (its sessions) and a leader (its followers).
 many sessions it hides, in the color of the one that most needs you. The **+** on This computer asks for
 the new space's folder.
 
+The filter button beside the heading's **+** folds every level at once (Open all, Fold all realms,
+quests or followers) and filters the tree: show only sessions in some states (Needs you, Done, Working,
+On watch, Idle) and/or in that state for under 10 minutes, 30m+, 2h+ or 1d+. Only realms and worktrees
+that still hold a match stay. A line under the heading says what's filtered; its × clears it.
+
 ### Followers and summons
 
 Agents can start helper agents. A helper that runs in its own terminal is a **follower**: it nests under its

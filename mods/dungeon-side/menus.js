@@ -6,6 +6,7 @@ import { L } from "./sidebar.js";
 import { CLASS_COLORS, bond, nameOf, otherHeroes, rollHero, wear } from "./party.js";
 import { moveTerminal } from "./move.js";
 import { peekAt } from "./agents.js";
+import { AGES, STATES, filterOf, filtering } from "./realms.js";
 
 // The MOSS items (MOSS worktree, Review PR, worktree down) need a work setup that isn't part of this theme:
 // the moss-worktree mod and ~/dev/docker/bin/worktree. Without them, Herdr's own worktree items stay.
@@ -89,6 +90,7 @@ export class SidebarMenu {
       });
       return;
     }
+    if (options.menu === "realm-view") { this.scroll = ScrollHandle.new(); return; }
     if (options.menu !== "space") {
       this.scroll = ScrollHandle.new();
       cx.spawn(async cx => {
@@ -252,6 +254,30 @@ export class SidebarMenu {
     ];
   }
 
+  // The Combined sidebar's view menu (main.js openView): fold-alls, which close it, and the filter, which
+  // stays open while you pick. realms.js reads both from shared state.
+  realmView(t) {
+    const close = () => closeOverlay(props().overlay);
+    const f = filterOf(shared("realms.filter")), counts = this.options.counts ?? {};
+    const set = next => setShared("realms.filter", filtering(next) ? next : null);
+    const fold = (label, glyph, action, heading) => ({ label, icon: glyph, heading,
+      action: () => { close(); setShared("realms.do", { action, n: Date.now() }); } });
+    const dot = s => h_flex().w(14).flex_none().justify_center()
+      .child(div().size(8).rounded_full().bg(s === "watching" ? t.ansi6 : t[s] ?? t.dim));
+    return [
+      fold("Open all", "chevron-down", "open", "Fold"),
+      fold("Fold all realms", "chevron-right", "realms"),
+      fold("Fold all quests", "chevron-right", "quests"),
+      fold("Fold all followers", "chevron-right", "followers"),
+      ...STATES.map(([s, label], i) => ({ label, pic: dot(s), heading: i === 0 ? "Show only" : null,
+        checked: f.states.includes(s), hint: String(counts[s] ?? 0),
+        action: () => set({ ...f, states: f.states.includes(s) ? f.states.filter(x => x !== s) : [...f.states, s] }) })),
+      { label: "", heading: "In that state for", action: () => {},
+        chips: AGES.map(([a, label]) => ({ label, checked: f.age === a, action: () => set({ ...f, age: a }) })) },
+      { label: "Clear filter", icon: "x", separated: true, off: !filtering(f), action: () => { if (filtering(f)) { setShared("realms.filter", null); close(); } } },
+    ];
+  }
+
   chooseColor(token) {
     const id = this.options.space;
     if (spaces().some(s => s.id === id)) setShared("space.colors", { ...(shared("space.colors") ?? {}), [id]: token });
@@ -260,10 +286,10 @@ export class SidebarMenu {
 
   render(t) {
     const menu = this.options.menu === "space" ? this.spaceItems() : this.options.menu === "become" ? this.become(t)
-      : this.options.menu === "follower" ? this.follower() : this.machines();
+      : this.options.menu === "follower" ? this.follower() : this.options.menu === "realm-view" ? this.realmView(t) : this.machines();
     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(L() *12.8)
-      .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))
+      .when(Boolean(this.scroll) && menu.length > 9, el => (this.options.menu === "realm-view" ? el.h_full() : el.h(300)).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))
       .on_key_down((e, cx) => {
         if (e.key === "escape") {
           if (this.colors) { this.colors = false; this.colorAt = -1; }
@@ -272,6 +298,9 @@ export class SidebarMenu {
           this.colorAt = -1;
           this.at = (this.at + (e.key === "down" ? 1 : menu.length - 1)) % menu.length;
           this.scroll?.scroll_to_item(this.at);
+        } else if (menu[this.at]?.chips && (e.key === "left" || e.key === "right")) {
+          const chips = menu[this.at].chips, now = Math.max(0, chips.findIndex(c => c.checked));
+          chips[(now + (e.key === "right" ? 1 : chips.length - 1)) % chips.length].action();
         } else if (this.colors && (e.key === "left" || e.key === "right")) {
           const count = PALETTE.length;
           this.colorAt = this.colorAt < 0 ? (e.key === "right" ? 0 : count - 1)
@@ -285,8 +314,17 @@ export class SidebarMenu {
       })
       .children(menu.flatMap((item, i) => {
         const color = item.label === "Color";
+        const heading = item.heading && div().px(8).pt(i ? 2 : 0).pb(3).text_size(L() * 11).text_color(t.dim).child(item.heading);
+        const titled = el => !heading ? el : v_flex().flex_none().when(i > 0, v => v.child(div().mx(7).my(4).h(1).bg(t.border))).child(heading).child(el);
+        if (item.chips) return [titled(h_flex().id(`menu-item-${i}`).h(31).px(6).gap(3).items_center().flex_none().rounded(7)
+          .when(i === this.at, el => el.bg(t.selected))
+          .children(item.chips.map((c, j) => div().id(`menu-chip-${i}-${j}`).flex_1().h(22).flex().items_center().justify_center()
+            .rounded(5).text_size(L() * 11.5).cursor_pointer()
+            .text_color(c.checked ? t.accent_foreground : t.muted).bg(c.checked ? t.accent : t.hover)
+            .hover(s => c.checked ? s : s.bg(t.selected).text_color(t.foreground))
+            .on_click((_e, cx) => { this.at = i; c.action(); cx.notify(); }).child(c.label))))];
         const row = h_flex().id(`menu-item-${i}`).h(31).px(8).gap(9).rounded(7).items_center().flex_none()
-          .text_color(t.foreground).when(i === this.at, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
+          .text_color(item.off ? t.dim : t.foreground).when(i === this.at, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
           .on_click((_e, cx) => {
             this.at = i;
             item.action();
@@ -297,6 +335,7 @@ export class SidebarMenu {
           .when(Boolean(item.hint), el => el.child(div().flex_none().text_size(L() *11).text_color(t.dim).child(item.hint)))
           .when(item.checked, el => el.child(icon("check", 14)))
           .when(color, el => el.child(icon(`chevron-${this.colors ? "down" : "right"}`, 11).text_color(t.dim)));
+        if (heading) return [titled(row)];
         if (item.separated) return [v_flex().flex_none().child(div().mx(7).my(4).h(1).bg(t.border)).child(row)];
         if (!color || !this.colors) return [row];
         return [row, h_flex().h(33).px(6).gap(3).items_center().children(PALETTE.map(([token, name], j) =>
