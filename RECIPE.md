@@ -45,7 +45,10 @@ the sidebar, tabs and pane headers scale with the Label size option instead.
    Right-click a follower: Go to / Peek, Keep as tab, Keep in <realm> / Own realm, Dismiss (`hc kill`,
    `hc wait`, `hc rm`; a second click confirms) and, for a follower alone in a ~/dev/wt-N checkout,
    Dismiss and worktree down (in a "down" tab beside its leader). `dungeon-tabs` labels every agent's
-   terminal `dungeon.hero=<hero name>` on its scan.
+   terminal `dungeon.hero=<hero name>` and `dungeon.look=<cls>|<race>|<name>|<seed>` on its scan. Labels live
+   in the core, so a Herdr window on another computer sees them: for a session on another machine (address
+   `machine/t7`) it wears the `dungeon.look` hero and never rewrites it (it labels one only while it has none),
+   and reads that session's XP file there (`readTextFile(path, {on})`, `hc exec --on <machine> pgrep`).
 5. **Footer** (32px).
 
 **Work area**: a **tab row** (72px) of inventory-card tabs, one per tab, with the session's sprite; a

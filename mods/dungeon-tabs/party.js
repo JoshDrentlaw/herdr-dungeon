@@ -80,22 +80,40 @@ export const rollHero = (roster, rand = Math.random, cls = null) => {
   const free = NAMES[race].filter(n => !taken.has(n));
   return { cls, race, name: pick(free.length ? free : NAMES[race]), seed: `h${Date.now().toString(36)}${Math.floor(rand() * 1e9).toString(36)}` };
 };
+// A hero as its terminal's dungeon.look label ("cls|race|name|seed"), so every Herdr window that shows the
+// terminal (this computer's, or another computer connected to its machine) shows the same hero.
+export const lookLabel = h => [h.cls, h.race, h.name, h.seed].join("|");
+export const heroFromLook = s => {
+  const [cls, race, name, seed] = (s ?? "").split("|");
+  return cls && race && name && seed && (PARTY.includes(cls) || cls === "Cleric") && RACES.includes(race) ? { cls, race, name, seed } : null;
+};
+// A terminal on another machine (its address is machine/t7): the window on that machine owns its hero.
+export const remote = address => address.includes("/");
 // One scan's worth of changes to the roster, applied to the latest copy in one step (so a Become… that
 // landed while the scan waited on hc isn't undone): sessions that ended let go of their heroes, and each
 // session the scan saw (address -> its terminal's created_ms) gets a hero if it has none. A session
 // started as a bonded agent (agents: address -> agent name) wears that bond's hero. Otherwise a terminal
 // started before heroes were kept (`since`) is saved as it already looked; a newer one rolls a fresh hero,
 // of its leader's class when it is a follower (parents: address -> its leader's address).
-export const settle = (saved, live, borns, agents = {}, parents = {}, now = Date.now()) => {
+// looks (address -> hero from its dungeon.look label): a terminal on another machine always wears its label's
+// hero; one here takes it only when it is new to this window (another window named it first).
+export const settle = (saved, live, borns, agents = {}, parents = {}, now = Date.now(), looks = {}) => {
   const heroes = JSON.parse(JSON.stringify(saved ?? { since: now, roster: {}, worn: {} }));
   heroes.roster.house ??= HOUSE;
   heroes.bonds = { house: "house", ...heroes.bonds };
   for (const address of Object.keys(heroes.worn)) if (!live.has(address)) delete heroes.worn[address];
   // Oldest first, so a leader has its hero before its followers roll.
   for (const [address, born] of Object.entries(borns).sort((a, b) => a[1] - b[1])) {
+    const label = looks[address];
+    if (label && remote(address)) {
+      if (heroes.worn[address]?.id !== label.seed || heroes.worn[address].born !== born) heroes.worn[address] = { id: label.seed, born };
+      heroes.roster[label.seed] = label;
+      continue;
+    }
     const agent = agents[address], bond = agent && heroes.bonds[agent];
     if (bond) { if (heroes.worn[address]?.id !== bond || heroes.worn[address].born !== born) heroes.worn[address] = { id: bond, born, agent }; continue; }
     if (heroes.worn[address]?.born === born) continue;
+    if (label) { heroes.roster[label.seed] ??= label; heroes.worn[address] = { id: label.seed, born }; continue; }
     const lead = heroes.roster[heroes.worn[parents[address]]?.id]?.cls;
     const hero = born < heroes.since ? heroFromAddress(address) : rollHero(heroes.roster, Math.random, lead);
     heroes.roster[hero.seed] = hero;

@@ -1,7 +1,7 @@
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, terminals, home, appHome, hc, readTextFile, spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
-import { CLASS_COLORS, bond, classOf, nameOf, crabOf, settle } from "./party.js";
+import { agents, terminals, home, appHome, hc, exec, readTextFile, spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
+import { CLASS_COLORS, bond, classOf, nameOf, crabOf, settle, lookLabel, heroFromLook, remote } from "./party.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
 // "+" opens moss-menu (a work copy of Herdr's new-menu) where it's installed, Herdr's own new-menu elsewhere.
@@ -101,16 +101,20 @@ export default class Tabs extends View {
     const asks = {};
     // Each agent's terminal carries its hero's name as dungeon.hero, so agents can tell who is who:
     // `hc get <t>` shows it (a leader asked to dismiss "Ellywick" finds the right helper).
-    const labelled = {};
+    // The whole hero rides along as dungeon.look, so a Herdr window on another computer shows the same one.
+    const labelled = {}, looks = {};
     for (const a of agents()) {
       let fg = null, born = null;
-      try { const t = JSON.parse((await hc(["get", a.address, "--json"]))?.stdout ?? ""); fg = t.foreground; born = t.created_ms; labelled[a.address] = t.labels?.["dungeon.hero"] ?? ""; if (/^[A-Za-z0-9_-]+$/.test(t.labels?.["dungeon.bond"] ?? "")) asks[a.address] = t.labels["dungeon.bond"]; } catch {}
+      try { const t = JSON.parse((await hc(["get", a.address, "--json"]))?.stdout ?? ""); fg = t.foreground; born = t.created_ms; labelled[a.address] = [t.labels?.["dungeon.hero"] ?? "", t.labels?.["dungeon.look"] ?? ""]; const l = heroFromLook(t.labels?.["dungeon.look"]); if (l) looks[a.address] = l; if (/^[A-Za-z0-9_-]+$/.test(t.labels?.["dungeon.bond"] ?? "")) asks[a.address] = t.labels["dungeon.bond"]; } catch {}
       if (!fg?.pid) continue;
-      const read = async pid => { try { return JSON.parse(await readTextFile(`${appHome()}/data/dungeon-tabs/xp/${pid}.json`) ?? "null"); } catch { return null; } };
+      // A session on another machine: its status line wrote the file there, under that machine's home.
+      const on = remote(a.address) ? a.address.split("/")[0] : null;
+      const dir = on ? await this.remoteXpDir(on) : `${appHome()}/data/dungeon-tabs/xp`;
+      const read = async pid => { try { return dir ? JSON.parse(await readTextFile(`${dir}/${pid}.json`, on ? { on } : undefined) ?? "null") : null; } catch { return null; } };
       let file = await read(fg.pid);
       // A wrapper script (worktree review) starts Claude as its child, so the foreground is the script.
       if (!file) {
-        const kids = (await hc(["exec", "pgrep", "-P", String(fg.pid)]).catch(() => null))?.stdout?.split(/\s+/).filter(Boolean) ?? [];
+        const kids = (await hc(["exec", ...(on ? ["--on", on] : []), "pgrep", "-P", String(fg.pid)]).catch(() => null))?.stdout?.split(/\s+/).filter(Boolean) ?? [];
         for (const kid of kids) if ((file = await read(kid))) break;
       }
       if (file) xp[a.address] = file;
@@ -120,13 +124,17 @@ export default class Tabs extends View {
     }
     const saved = shared("dungeon.heroes");
     let heroes = settle(saved, new Set(terminals().filter(t => t.state === "live").map(t => t.address)), borns, agentOf,
-      Object.fromEntries(terminals().filter(t => t.parent).map(t => [t.address, t.parent])));
+      Object.fromEntries(terminals().filter(t => t.parent).map(t => [t.address, t.parent])), Date.now(), looks);
     for (const [address, agent] of Object.entries(asks)) if (heroes.worn[address]) heroes = bond(heroes, heroes.worn[address].id, agent);
     if (!checking() && JSON.stringify(heroes) !== JSON.stringify(saved)) setShared("dungeon.heroes", heroes);
     if (!checking()) for (const address of Object.keys(asks)) hc(["label", address, "dungeon.bond="]).catch(() => {});
-    if (!checking()) for (const [address, now] of Object.entries(labelled)) {
-      const name = heroes.worn[address] ? nameOf(address) : "";
-      if (name !== now) hc(["label", address, `dungeon.hero=${name}`]).catch(() => {});
+    // This window writes the labels of its own machine's sessions, and of another machine's only while they have
+    // no hero yet (that machine's window may be closed): it never overwrites another window's hero.
+    if (!checking()) for (const [address, [name, look]] of Object.entries(labelled)) {
+      if (remote(address) && looks[address]) continue;
+      const id = heroes.worn[address]?.id, hero = heroes.roster[id];
+      const want = [hero ? nameOf(address) : "", hero ? lookLabel(hero) : ""];
+      if (want[0] !== name || want[1] !== look) hc(["label", address, `dungeon.hero=${want[0]}`, `dungeon.look=${want[1]}`]).catch(() => {});
     }
     // The Sheet panel (dungeon-sheet) reads the same data.
     if (JSON.stringify(xp) !== JSON.stringify(this.xp)) { this.xp = xp; cx.notify(); if (!checking()) setShared("dungeon.xp", xp); }
@@ -142,6 +150,17 @@ export default class Tabs extends View {
       if (!checking()) run("tab.rename", { id: tab, name });
     }
     if (renamed && !checking()) setShared("dungeon.named", named);
+  }
+
+  // Where another machine's status line writes its XP files (statusline-command.sh: $HOME/.config/herdr-app), asked once per machine.
+  async remoteXpDir(on) {
+    this.homes ??= {};
+    if (!(on in this.homes)) {
+      const r = await exec("sh", ["-c", 'printf %s "$HOME/.config/herdr-app"'], { on, timeout: 10000 }).catch(() => null);
+      if (!r?.stdout) return null;
+      this.homes[on] = `${r.stdout}/data/dungeon-tabs/xp`;
+    }
+    return this.homes[on];
   }
 
   // The scroll position only settles after layout: look once things have moved.

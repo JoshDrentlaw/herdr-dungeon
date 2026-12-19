@@ -108,7 +108,10 @@ it beside its leader, and **Keep in <realm>** (or **Own realm**) puts it in the 
 Either way it stays under its leader in the party. Right-click a follower to go to or peek at it, keep it,
 or dismiss it (a second click confirms). A follower alone in a `bin/worktree` checkout can also be dismissed
 together with `worktree down`. Each session's terminal carries its hero's name as the `dungeon.hero`
-label, so an agent can tell which helper is "Ellywick" (`hc get <t>`).
+label, so an agent can tell which helper is "Ellywick" (`hc get <t>`). The whole hero rides along as
+`dungeon.look`, so a Herdr window on another computer connected to that machine shows the same hero, and
+its character sheet reads the session's status line from that machine. Change a hero (Become…) from the
+window on the machine the session runs on; the other window follows.
 
 ![Realms and followers](docs/legend.png)
 

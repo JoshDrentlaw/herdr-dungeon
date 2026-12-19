@@ -97,6 +97,24 @@ const cases = [
       ["bond: the sheet's role line names the agent", under(s, () => [m.roleOf("t1"), m.roleOf("t3"), m.roleOf("t4"), m.roleOf("t5")].join()) === "morg,morg,house,"],
     ];
   })(),
+  // Heroes across Herdr windows: the dungeon.look label carries the whole hero, and the window on the
+  // terminal's own machine owns it.
+  ...(() => {
+    const faelar = { cls: "Monk", race: "Elf", name: "Faelar", seed: "hf1" };
+    const label = m.lookLabel(faelar);
+    // This window already dressed rig/t1 as Myrelle; the label (from the rig's window) says Faelar.
+    const mine = { since: 0, roster: { hm: { cls: "Bard", race: "Elf", name: "Myrelle", seed: "hm" } }, worn: { "rig/t1": { id: "hm", born: 5 }, t2: { id: "hm", born: 7 } }, bonds: { morg: "hm" } };
+    const r = m.settle(mine, new Set(["rig/t1", "t2", "t3", "rig/t4"]), { "rig/t1": 5, t2: 7, t3: 9, "rig/t4": 11 }, { "rig/t4": "morg" }, {}, 100,
+      { "rig/t1": faelar, t2: faelar, t3: faelar, "rig/t4": faelar });
+    return [
+      ["look label: round trip", JSON.stringify(m.heroFromLook(label)) === JSON.stringify(faelar)],
+      ["look label: junk or an unknown class is no hero", m.heroFromLook("Monk|Elf|Faelar") === null && m.heroFromLook("Chef|Elf|Faelar|x") === null],
+      ["another machine's session wears its label's hero, even one this window dressed", r.worn["rig/t1"].id === "hf1" && r.roster.hf1.name === "Faelar"],
+      ["another machine's session wears its label over a bond here", r.worn["rig/t4"].id === "hf1"],
+      ["a session here this window already dressed keeps its hero", r.worn.t2.id === "hm"],
+      ["a session here that is new to this window takes its label's hero", r.worn.t3.id === "hf1"],
+    ];
+  })(),
 ];
 const bad = cases.filter(([, ok]) => !ok);
 for (const [name] of bad) console.log(`FAIL ${name}`);
