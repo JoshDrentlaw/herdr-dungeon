@@ -88,8 +88,8 @@ curl on stdin, so it never shows in `ps`.
 
 **Sidebar: Combined** (the default; Separate is in Settings > Look) merges Realms and the Party into one tree. Each realm lists the
 sessions in its main checkout, then its worktrees, each named by its quest, with their sessions under
-them. Followers stay under their leader and say which realm they work in; a worktree only followers work in gets no row of its own. Realms sort by their most
-urgent session, and a space outside any repo is a Tavern. Every level folds: a machine, a realm (its
+them. Followers stay under their leader and say which realm they work in; a worktree only followers work in gets no row of its own. Realms stay in the order you
+put them: drag a realm row up or down (its worktrees come along), and a space outside any repo is a Tavern. Every level folds: a machine, a realm (its
 worktrees and sessions), a worktree (its sessions) and a leader (its followers). A folded row shows how
 many sessions it hides, in the color of the one that most needs you. The **+** on This computer asks for
 the new space's folder.

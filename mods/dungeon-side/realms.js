@@ -2,9 +2,8 @@
 // Realm (a repo's main checkout, its hall) → its quests (worktrees) → on each row, the party members whose
 // checkout it is → their followers. Built from the realm list (spaces.js) and the party list (agents.js):
 // the realm list draws its rows as usual, and these hooks put the leaders under them. A worktree row is
-// named by its quest (ticket and title) when its members are on one. Realm groups sort by their most
-// urgent member, so a session that needs you brings its whole realm to the top. A space outside any repo
-// is a Tavern. Followers stay under their leader wherever they work (their row says where).
+// named by its quest (ticket and title) when its members are on one. Realms keep the space order, which
+// dragging a realm row changes (spaces.js row, space.move). A space outside any repo is a Tavern. Followers stay under their leader wherever they work (their row says where).
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { focused, setAgentOrder } from "herdr";
@@ -12,18 +11,13 @@ import { labelsFor, urgency } from "./agents.js";
 import { questsFor } from "./quests.js";
 import { L } from "./sidebar.js";
 
-// The realm list's rows (a realm's row, then its worktree rows) -> the same rows, realm groups sorted by their
-// most urgent member, and worktree rows carrying their members' quest. Stable: equal realms keep space order.
-export function arrange(rows, membersOf, questOf, urgencyOf) {
-  const groups = [];
-  for (const r of rows) {
-    if (!r.tree || !groups.length) groups.push({ rows: [], top: 0 });
-    const g = groups[groups.length - 1], members = membersOf(r);
-    const quest = (r.g?.linked || r.visit) && members.map(questOf).find(Boolean);
-    g.rows.push(quest ? { ...r, quest } : r);
-    for (const a of members) g.top = Math.max(g.top, urgencyOf(a));
-  }
-  return groups.sort((a, b) => b.top - a.top).flatMap(g => g.rows);
+// The realm list's rows (a realm's row, then its worktree rows) -> the same rows in the same order, worktree
+// rows carrying their members' quest.
+export function arrange(rows, membersOf, questOf) {
+  return rows.map(r => {
+    const quest = (r.g?.linked || r.visit) && membersOf(r).map(questOf).find(Boolean);
+    return quest ? { ...r, quest } : r;
+  });
 }
 
 // A worktree row whose sessions are all followers: their lines under the leader already name it, so it goes.
@@ -63,7 +57,7 @@ export function realmRows(spacesList, agentList, t, sp) {
   if (!spacesList.realmFolds) try { spacesList.realmFolds = new Set(JSON.parse(localStorage.getItem("realms.folded") ?? "[]")); } catch { spacesList.realmFolds = new Set(); }
   const folds = spacesList.realmFolds;
   const status = a => ctx.status(byAddress.get(a));
-  spacesList.arrange = rows => fold(arrange(dropFollowerRows(rows, r => spacesList.party?.get(r.w.id) ?? [], a => ctx.nested.has(a)), membersOf, a => quests.get(a), a => urgency(status(a))), k => folds.has(k));
+  spacesList.arrange = rows => fold(arrange(dropFollowerRows(rows, r => spacesList.party?.get(r.w.id) ?? [], a => ctx.nested.has(a)), membersOf, a => quests.get(a)), k => folds.has(k));
   spacesList.compose = (r, el) => {
     const members = membersOf(r), key = foldKey(r), folded = folds.has(key);
     const hidden = folded ? [...members, ...(r.inside ?? []).flatMap(membersOf)] : [];

@@ -3,6 +3,7 @@
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 
+import { expected, moved } from "./order.js";
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions, pickFolder } from "herdr";
@@ -594,6 +595,8 @@ export class SpaceList {
 
   row({ w, i, g, tree, quest }, t, fill, fromIndex, sp) {
     const on = w.active;
+    // Combined sidebar: only realm rows drag and take drops; a worktree row follows its realm.
+    const fixed = Boolean(this.compose && tree);
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
     return v_flex()
@@ -615,11 +618,12 @@ export class SpaceList {
       .on_mouse_down("left", () => {
         this.pressed = w.id;
         this.over = w.id;
+        this.pressedFixed = fixed;
       })
       .on_mouse_move((_e, cx) => {
         if (this.pressed === null) return;
         const source = sp.find(s => s.id === this.pressed);
-        const over = source && (source.machine ?? null) === (w.machine ?? null) ? w.id : null;
+        const over = w.id === this.pressed || (source && (source.machine ?? null) === (w.machine ?? null) && !fixed && !this.pressedFixed) ? w.id : null;
         if (this.over !== over) {
           this.over = over;
           cx.notify();
@@ -631,8 +635,12 @@ export class SpaceList {
         this.pressed = null;
         this.over = null;
         if (from !== null && over === w.id && from !== w.id) {
-          const index = spaces().findIndex(s => s.id === w.id);
-          if (index !== -1) run("space.move", { id: from, index: index + 1 });
+          // The order as drawn: Herdr's list can still be the one from before the last drop.
+          const ids = sp.map(s => s.id), index = ids.indexOf(w.id);
+          if (index !== -1) {
+            run("space.move", { id: from, index: index + 1 });
+            this.dropped = { ids: moved(ids, from, index + 1), before: this.dropped?.before ?? spaces().map(s => s.id) };
+          }
         } else if (from === w.id) run("space.select", { id: w.id });
         cx.notify();
       })
@@ -690,6 +698,7 @@ export class SpaceList {
   }
 
   rows(t, collapsed, sp) {
+    [sp, this.dropped] = expected(sp, this.dropped);
     const ms = machines();
     const colors = { ...(shared("space.colors") ?? {}) };
     let changed = false;

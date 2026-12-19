@@ -103,8 +103,8 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   letter), helpers (shown / folded), **Sidebar** (separate / combined) and **Label size** (100–160%),
   which scales the sidebar's text. Sidebar swaps which blocks show: `spaces` + `agents` (Separate), or one
   `realms` block (part `realms`, `realms.js`), the default. Combined uses the realm list's rows with two hooks:
-  `arrange` sorts realm groups by their most urgent member and names worktree rows by their members'
-  quest; `compose` puts each row's leaders (and their followers) under it. A space outside any repo shows
+  `arrange` keeps the space order and names worktree rows by their members' quest (dragging a realm row
+  runs `space.move`; in Combined, worktree rows neither drag nor take drops, and follow their realm); `compose` puts each row's leaders (and their followers) under it. A space outside any repo shows
   the tavern icon; leaders no row holds go in a Tavern group at the end. `checks/realms-check.mjs`.
 
 ## Built from

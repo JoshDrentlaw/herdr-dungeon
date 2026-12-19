@@ -1,10 +1,10 @@
-// The combined sidebar's realm order (mods/dungeon-side/realms.js arrange): realm groups stay whole, sort by
-// their most urgent member, keep space order on a tie, and worktree rows take their members' quest.
+// The combined sidebar's rows (mods/dungeon-side/realms.js): arrange keeps the space order (dragging a realm
+// row sets it) and worktree rows take their members' quest; fold, and dropFollowerRows.
 const src = (await import("fs")).readFileSync(new URL("../mods/dungeon-side/realms.js", import.meta.url).pathname, "utf8")
   .replace(/^import .*$/gm, "");
 const { arrange, fold, dropFollowerRows } = await import("data:text/javascript," + encodeURIComponent(src));
 const fail = m => { throw new Error(m); };
-// Three realms: herdr-app (idle), mossbros.loc with two worktrees (one blocked), docker (idle).
+// Three realms: herdr-app, mossbros.loc with two worktrees, docker.
 const rows = [
   { id: "herdr-app", tree: false, g: { linked: false } },
   { id: "mossbros", tree: false, g: { linked: false } },
@@ -13,16 +13,13 @@ const rows = [
   { id: "docker", tree: false, g: { linked: false } },
 ];
 const members = { "herdr-app": ["faelar"], mossbros: ["lyriel"], "wt-1": ["cinder"], "wt-2": [], docker: ["morg"] };
-const status = { faelar: 1, lyriel: 1, cinder: 4, morg: 1 };
 const quests = { cinder: { ticket: "MOSS-1" }, lyriel: { ticket: "MOSS-9" } };
-const out = arrange(rows, r => members[r.id], a => quests[a], a => status[a]);
-const order = out.map(r => r.id).join(",");
-if (order !== "mossbros,wt-1,wt-2,herdr-app,docker") fail(`blocked realm first, whole, rest in order: ${order}`);
+const out = arrange(rows, r => members[r.id], a => quests[a]);
+// Cinder (wt-1) is the one who needs you; the realms still keep the space order.
+const calm = out.map(r => r.id).join(",");
+if (calm !== "herdr-app,mossbros,wt-1,wt-2,docker") fail(`realms keep the space order: ${calm}`);
 if (out.find(r => r.id === "wt-1").quest?.ticket !== "MOSS-1") fail("worktree row takes its member's quest");
 if (out.find(r => r.id === "mossbros").quest) fail("a hall row has no quest, even when its member names one");
-// All equal: space order stays.
-const calm = arrange(rows, r => members[r.id], () => null, () => 1).map(r => r.id).join(",");
-if (calm !== "herdr-app,mossbros,wt-1,wt-2,docker") fail(`equal realms keep order: ${calm}`);
 // Folding mossbros hides its two worktree rows and carries them; a realm row counts its worktrees either way.
 const shut = fold(calm.split(",").map(id => rows.find(r => r.id === id)), k => k === "mossbros");
 const ids = shut.map(r => r.id).join(","), moss = shut.find(r => r.id === "mossbros");
@@ -39,4 +36,4 @@ if (kept.includes("wt-1")) fail(`a followers-only worktree row goes: ${kept}`);
 if (!kept.includes("wt-2")) fail(`a worktree with a leader stays: ${kept}`);
 if (!kept.includes("wt-3")) fail(`an empty worktree row stays: ${kept}`);
 if (!kept.includes("mossbros")) fail(`a realm row stays even with only followers: ${kept}`);
-console.log("all 12 passed");
+console.log("all 11 passed");
