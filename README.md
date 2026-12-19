@@ -86,7 +86,7 @@ Run `quests/jira ABC-12` once by hand and it walks you through setup. Keep the t
 file you can, and a classic token can do everything your account can. The script hands the token to
 curl on stdin, so it never shows in `ps`.
 
-**Sidebar: Combined** (Settings > Look) merges Realms and the Party into one tree. Each realm lists the
+**Sidebar: Combined** (the default; Separate is in Settings > Look) merges Realms and the Party into one tree. Each realm lists the
 sessions in its main checkout, then its worktrees, each named by its quest, with their sessions under
 them. Followers stay under their leader and say which realm they work in; a worktree only followers work in gets no row of its own. Realms sort by their most
 urgent session, and a space outside any repo is a Tavern. Every level folds: a machine, a realm (its

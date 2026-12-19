@@ -196,7 +196,7 @@
       "kind": "choice",
       "label": "Sidebar",
       "description": "Realms and Party as two lists, or one tree: each realm with its party under it.",
-      "default": "separate",
+      "default": "combined",
       "choices": [
         {
           "value": "separate",
