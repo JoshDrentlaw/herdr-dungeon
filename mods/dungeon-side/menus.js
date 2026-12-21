@@ -238,7 +238,7 @@ export class SidebarMenu {
     const alone = m && !terminals().some(x => x.address !== address && x.state === "live" && (x.cwd === root || x.cwd?.startsWith(`${root}/`)));
     const end = `hc kill "$0"; hc wait "$0" >/dev/null 2>&1; hc rm "$0"`;
     const confirm = (id, label, act) => this.confirming === id
-      ? { label: `Click again: ${label.toLowerCase()}`, icon: "x", separated: true, action: () => { close(); act(); } }
+      ? { label: `Click again: ${label[0].toLowerCase()}${label.slice(1)}`, icon: "x", separated: true, action: () => { close(); act(); } }
       : { label, icon: "x", separated: true, action: () => { this.confirming = id; } };
     return [
       mine ? { label: `Go to ${look.name}`, icon: "chevron-right", action: () => { close(); run("pane.focus", { terminal: address }); } }

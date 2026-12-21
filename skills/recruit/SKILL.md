@@ -85,5 +85,5 @@ jq -r '."dungeon.heroes".bonds' "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/shar
 ## 5. Tell the user
 
 In two or three lines: the file written, the bond, and how to call the role up again:
-`claude --agent <name>` (the next one is *<Hero> II* while this session is still open). This session
+`claude --agent <name>` (the next one is *`<Hero> II`* while this session is still open). This session
 keeps its hero. Unbonding is in the party row's right-click Become… menu.

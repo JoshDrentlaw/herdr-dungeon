@@ -40,9 +40,9 @@ the sidebar, tabs and pane headers scale with the Label size option instead.
    class (a Wizard's apprentice, a Cleric's acolyte, a Warlock's imp). A follower rolls its leader's class (party.js settle gets `parents`). A follower wearing a hero of its
    own shows that hero's class icon, name and color, plus its realm when that isn't its leader's.
    Clicking a paneless follower opens a dialog (half width, 80% tall): the `dungeon-peek` bar (40px)
-   over its terminal, with Keep as tab (`terminal.keep` in the leader's space) and Keep in <realm> /
+   over its terminal, with Keep as tab (`terminal.keep` in the leader's space) and Keep in `<realm>` /
    Own realm (the move: park, then `herdr.space` labels for the space whose folder is its cwd, or a new one).
-   Right-click a follower: Go to / Peek, Keep as tab, Keep in <realm> / Own realm, Dismiss (`hc kill`,
+   Right-click a follower: Go to / Peek, Keep as tab, Keep in `<realm>` / Own realm, Dismiss (`hc kill`,
    `hc wait`, `hc rm`; a second click confirms) and, for a follower alone in a ~/dev/wt-N checkout,
    Dismiss and worktree down (in a "down" tab beside its leader). `dungeon-tabs` labels every agent's
    terminal `dungeon.hero=<hero name>` and `dungeon.look=<cls>|<race>|<name>|<seed>` on its scan. Labels live
@@ -57,7 +57,7 @@ terminal) and a **side panel** (368px, 280–900) that stacks three views: the *
 (default), **Files** and **Changes**.
 
 **The character sheet**: a 64×64 layered portrait (race body, class outfit, rolled extras: capes, pets,
-wings, scars, beards, hats, a second item), "Name, the Race Class", Level and an XP bar (context window
+wings, scars, beards, hats, a second item), "Name the Race Class", Level and an XP bar (context window
 use; each compaction is a level), GOLD in coins, DAMAGE (lines added/removed), LOOT (staged, modified,
 untracked files in its checkout) and SPELLBOOK (skills cast and subagents summoned, with counts).
 
@@ -70,16 +70,16 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   hero (within 10 s), it shows a stand-in rolled from its address.
 - **Become…**: right-clicking a party row opens a popup (360×320) with *Roll a new hero*, then, below a
   divider, every hero no session is wearing, then, below another, every hero other sessions wear, marked
-  *trade · <their space>*. All by name, each with its class icon in its class color. Choosing a free one
+  *trade · `<their space>`*. All by name, each with its class icon in its class color. Choosing a free one
   makes that session wear it and its old hero stays on the roster, free; choosing a worn one swaps the two
-  sessions' heroes. Below those, *Bond <hero> to --agent <name>* for each file in `~/.claude/agents/`
+  sessions' heroes. Below those, *Bond `<hero>` to `--agent <name>`* for each file in `~/.claude/agents/`
   (or *Unbond* once bonded). 13 classes × 11 races, 24 names per race.
 - **Bonds** (`dungeon.heroes.bonds`, agent → hero): a session started as `claude --agent <name>` (from its
   command line, or the status line's export for a wrapped Claude) wears that agent's bonded hero. Several
   can at once, numbered by start (*Morg*, *Morg II*). A bonded session's Become… only names its role, and
   bonded heroes aren't offered to trade. A session can ask for a bond itself by labelling its terminal
   `dungeon.bond=<agent>`: the next scan bonds the hero it wears and clears the label. The `/recruit` skill
-  (`skills/recruit/SKILL.md`, a Claude Code skill, not a mod) does that after writing the agent file. Built in: `house` → *House, the Human Cleric of Knowledge*
+  (`skills/recruit/SKILL.md`, a Claude Code skill, not a mod) does that after writing the agent file. Built in: `house` → *House the Human Cleric of Knowledge*
   (the Cleric is never rolled).
 - **Agent status** shows on the party row's cast bar: *working* charges in orange, *done* is full green,
   *blocked* (needs you) pulses red and floats the row to the top, *idle* is grey. A session waiting only
@@ -112,7 +112,7 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
 
 - `layouts/dungeon.json`: root row with `theme: "dungeon"`, `ui_font: "Jersey 10"`, the stone
   background, `titlebar: "none"` and `toast: "dungeon-toast"`. `sidebar` column of `dungeon-side` blocks
-  with `props.part` = `top`, `treasury`, `spaces`, `agents`, `foot`; `work` column with the
+  with `props.part` = `top`, `treasury`, `realms`, `spaces`, `agents`, `foot`; `work` column with the
   `dungeon-tabs` block, then `dungeon-pane` as `main` and the `panel-body` stack of `dungeon-sheet`,
   `dungeon-files`, `dungeon-changes` (each `props.bare: true`).
 - `themes/dungeon.json`, `backgrounds/stone2.png`, `mods/dungeon-side/fonts/Jersey10-Regular.ttf` (OFL).
@@ -153,7 +153,7 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
 
 ## Done when
 
-- `herdr-app check` passes for all seven `dungeon-*` mods and `herdr-app status` shows no errors with the
+- `herdr-app check` passes for all eight `dungeon-*` mods and `herdr-app status` shows no errors with the
   `dungeon` layout selected.
 - The window shows the stone wall, Jersey 10 text and the dungeon colors without touching settings.
 - A new Claude Code session gets a party row with a sprite and "Name the Race Class", the same one after

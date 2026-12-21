@@ -56,7 +56,7 @@ your projects are arranged:
 - **Dungeon:** a worktree, nested under its town. **Bounty:** a PR-review worktree, one whose folder
   name contains "review" (`app-review-482`).
 - **Infirmary:** a bounty where House is treating the patient (the PR).
-- **Camp:** a space outside any repo.
+- **Camp:** a space outside any repo (a Tavern in the Combined sidebar).
 
 Each session's sprite appears where its terminal actually *is*. If an agent `cd`s into a worktree that has no
 space of its own, it shows up as a visiting dungeon row under its town, and clicking the row takes you to
@@ -65,7 +65,7 @@ its tab lives in another space, the menu offers **Move … here** (a visiting ro
 space there) or **Bring … here** (a worktree with a space: it joins as a new tab). The session keeps running,
 history and hero included, and its old tab closes.
 
-### Quest board and party roster
+### Quests and the party roster
 
 Sessions are grouped by **quest**: a ticket key found in the branch, the session's title, or its tab. PR
 reviews are bounties, and sessions with no ticket gather in the **Tavern**. Each row shows a cast bar: it
@@ -109,7 +109,7 @@ and go are **summons**, and they show up in the spellbook instead.
 A follower that is a full session of its own wears its own hero, rolled in its leader's class (a
 Rogue's helpers are Rogues; race and name still roll): its row shows that hero's icon and name,
 and the realm it works in. Click a follower without a pane to peek at it. The peek's **Keep as tab** puts
-it beside its leader, and **Keep in <realm>** (or **Own realm**) puts it in the space for its own folder.
+it beside its leader, and **Keep in `<realm>`** (or **Own realm**) puts it in the space for its own folder.
 Either way it stays under its leader in the party. Right-click a follower to go to or peek at it, keep it,
 or dismiss it (a second click confirms). A follower alone in a `bin/worktree` checkout can also be dismissed
 together with `worktree down`. Each session's terminal carries its hero's name as the `dungeon.hero`
@@ -141,7 +141,7 @@ git clone https://github.com/JoshDrentlaw/herdr-dungeon ~/dev/herdr-dungeon
 ~/dev/herdr-dungeon/install.sh
 ```
 
-`install.sh` symlinks the mods, layout, theme, background and status line into place (moving anything
+`install.sh` symlinks the mods, layout, theme, background, status line and the `/recruit` skill into place (moving anything
 already there to `~/.local/share/herdr-dungeon/backup-<date>/`), and adds the status line to Claude Code's
 `settings.json` unless you already have a different one. Then pick the `dungeon` layout in Herdr: it brings
 its theme and its font, [Jersey 10](https://fonts.google.com/specimen/Jersey+10) (SIL Open Font License,
@@ -158,9 +158,10 @@ installs layouts.
 
 | Path | What |
 |---|---|
-| `mods/dungeon-side` | Left sidebar: Treasury (coins and supplies), Realms, Party roster, Quest Board. Holds the master `party.js`. |
+| `mods/dungeon-side` | Left sidebar: Treasury (coins and supplies), Realms, Party roster with its quests. Holds the master `party.js`. |
 | `mods/dungeon-sheet` | Character sheet: portrait, stats, loot, spellbook. |
 | `mods/dungeon-tabs`, `-pane`, `-toast`, `-changes`, `-files` | Tab cards, pane headers, game-event toasts, and the side panels. |
+| `mods/dungeon-peek` | The peek over a follower's terminal: Keep as tab, Keep in `<realm>`, Own realm. |
 | `layouts/dungeon.json`, `themes/dungeon.json`, `backgrounds/` | The layout, colors and stone wall. |
 | `statusline/statusline-command.sh` | Claude Code status line. Writes the XP, gold, supplies and spellbook data the mods read. |
 | `checks/` | `bash checks/all.sh` runs them all. |
@@ -176,7 +177,7 @@ cd ~/.config/herdr-app
 git init -b main && git remote add origin https://github.com/JoshDrentlaw/herdr-dungeon
 git fetch origin && git reset origin/main   # keeps your other config files; .gitignore tracks only the theme
 git checkout -- .                           # writes the theme's files
-./install.sh                                # links just the status line
+./install.sh                                # links just the status line and /recruit
 ```
 
 `party.js` (classes, races, names, followers, coins) is copied into five mods because Herdr mods can't

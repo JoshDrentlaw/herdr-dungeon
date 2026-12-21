@@ -314,7 +314,7 @@ export default class Changes extends View {
         .when(bare, el => el.map(T(12.5)))
         .when(!bare, el => el.border_b(1).border_color(t.border))
         .child((bare ? div().font_medium() : div().font_semibold()).child("Changes"))
-        .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).map(T(10)).text_color(t.muted).child(`${this.files.length} files`))
+        .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).map(T(10)).text_color(t.muted).child(`${this.files.length} ${this.files.length === 1 ? "file" : "files"}`))
         .child(div().flex_1()).child(div().map(T(11)).text_color(t.ansi2).child(`+${add}`)).child(div().map(T(11)).text_color(t.ansi1).child(`−${del}`)))
       // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
       .child(div().flex_1().min_h(44).max_h(this.files.length * 28 + 12).relative().border_b(1).border_color(t.border)

@@ -235,7 +235,7 @@
     "helpers": {
       "kind": "choice",
       "label": "Helpers",
-      "description": "How an agent's helpers start in the agents list. Your own folds are kept.",
+      "description": "How an agent's helpers start in the Party list. Your own folds are kept.",
       "default": "show",
       "choices": [
         {
@@ -252,7 +252,7 @@
       "kind": "choice",
       "label": "Label size",
       "description": "Text size in the sidebar, tabs and pane headers. Pixel fonts draw small, so tune it to the font.",
-      "default": "130",
+      "default": "160",
       "choices": [
         {
           "value": "100",
@@ -552,5 +552,5 @@
     12,
     16
   ],
-  "preview": "mods/sheet-tabs/preview.svg"
+  "preview": "mods/dungeon-tabs/preview.png"
 }

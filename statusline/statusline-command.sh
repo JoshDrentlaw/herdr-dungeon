@@ -85,7 +85,7 @@ else
 fi
 LINE1="${LINE1} ${DIM}│${RESET} ${CYAN}${TIME_FMT}${RESET}"
 
-# ── Herdr Dungeon: XP (context %) and level (compactions) for the tab cards ──
+# ── Herdr Dungeon: XP (context %) and level (compactions) for the tab cards, sheet and Treasury ──
 # Keyed by the Claude process id, which Herdr knows as the terminal's foreground pid.
 XP_PID=$PPID
 while [ "${XP_PID:-1}" -gt 1 ] && [ ! -f "$HOME/.claude/sessions/$XP_PID.json" ]; do
@@ -113,8 +113,8 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
     # The agent Claude was started as (`--agent house` = a Dr. House review, shown as a Cleric).
     XP_AGENT=$(tr '\0' ' ' < "/proc/$XP_PID/cmdline" 2>/dev/null | grep -oE -- '--agent[= ][A-Za-z0-9_-]+' | head -1 | sed -E 's/^--agent[= ]//')
     XP_DIR="$HOME/.config/herdr-app/data/dungeon-tabs/xp"
-    # Plus the character sheet on the active card: race (model), gold (cost), damage (lines),
-    # spell slots (5h limit, back on a short rest), hit dice (weekly limit, back on a long rest), loot (git counts)
+    # Plus the character sheet on the active card: gold (cost), damage (lines),
+    # torches (5h limit, back on a short rest), rations (weekly limit, back on a long rest), loot (git counts)
     # and the /rename name, XP_NAME (dungeon-tabs names the session's tab after it).
     mkdir -p "$XP_DIR" && jq -cn --argjson pct "${PCT:-0}" --argjson compactions "${XP_N:-0}" --arg agent "$XP_AGENT" \
         --arg model "$MODEL" --argjson cost "${COST:-0}" --argjson add "${LINES_ADD:-0}" --argjson del "${LINES_DEL:-0}" \
