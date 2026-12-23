@@ -1,4 +1,4 @@
-{"type":"user","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>\n<command-args>MOSS-1</command-args>"}}
+{"type":"user","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>\n<command-args>ABC-1</command-args>"}}
 {"type":"api-request-blob","message":{"role":"user","content":[{"type":"text","text":"<command-message>orient</command-message>\n<command-name>/orient</command-name>"}]}}
 {"tools":[{"name":"Skill","description":"Invoke a skill. \"subagent_type\":\"fake\"","input_schema":{"subagent_type":{"type":"string"}}}]}
 {"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"pdf"},"caller":{"type":"direct"}}]}}

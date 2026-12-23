@@ -43,8 +43,8 @@ the sidebar, tabs and pane headers scale with the Label size option instead.
    over its terminal, with Keep as tab (`terminal.keep` in the leader's space) and Keep in `<realm>` /
    Own realm (the move: park, then `herdr.space` labels for the space whose folder is its cwd, or a new one).
    Right-click a follower: Go to / Peek, Keep as tab, Keep in `<realm>` / Own realm, Dismiss (`hc kill`,
-   `hc wait`, `hc rm`; a second click confirms) and, for a follower alone in a ~/dev/wt-N checkout,
-   Dismiss and worktree down (in a "down" tab beside its leader). `dungeon-tabs` labels every agent's
+   `hc wait`, `hc rm`; a second click confirms), then the person's own rows
+   (`dungeon.local.json`, see Watch out). `dungeon-tabs` labels every agent's
    terminal `dungeon.hero=<hero name>` and `dungeon.look=<cls>|<race>|<name>|<seed>` on its scan. Labels live
    in the core, so a Herdr window on another computer sees them: for a session on another machine (address
    `machine/t7`) it wears the `dungeon.look` hero and never rewrites it (it labels one only while it has none),
@@ -143,9 +143,9 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   gold stay empty and the supplies always read full. It needs `jq`. Its agent detection reads `/proc` (Linux); elsewhere it
   falls back quietly.
 - Herdr's live reload doesn't follow symlinks: copy files into place, or reload with `app.restart`.
-- The menus also offer "MOSS worktree…", "Review PR…" and "worktree down" when a personal
-  `moss-worktree` / `moss-menu` mod and `~/dev/docker/bin/worktree` exist. They don't ship here; without
-  them those items are hidden and "+" opens Herdr's `new-menu`.
+- A person's own menu rows come from `~/.config/herdr-app/dungeon.local.json` (gitignored; the format is at the
+  top of `mods/dungeon-side/local.js`). It can also name the mod "+" opens. Without it the menus show only
+  Herdr's own worktree items and "+" opens `new-menu`. `checks/local-check.mjs`.
 - Claude Code passes the status line only the 5-hour and weekly limits; the diamond icons in
   `mods/dungeon-side/supplies/` wait for a per-model weekly limit.
 - Gold adds up the open sessions only; closing a session drops its cost from the Treasury.

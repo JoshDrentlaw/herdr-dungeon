@@ -4,9 +4,10 @@ import { agents, terminals, home, appHome, hc, exec, readTextFile, spaces, panes
 import { CLASS_COLORS, bond, classOf, nameOf, crabOf, settle, lookLabel, heroFromLook, remote } from "./party.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
-// "+" opens moss-menu (a work copy of Herdr's new-menu) where it's installed, Herdr's own new-menu elsewhere.
+// "+" opens Herdr's new-menu, or the mod dungeon.local.json names as "newMenu" (dungeon-side/local.js has the
+// file's format). Read once: Herdr reloads it with this mod or on a restart.
 let newMenu = "new-menu";
-readTextFile(`${appHome()}/mods/moss-menu/main.js`).then(t => { if (t != null) newMenu = "moss-menu"; });
+readTextFile(`${appHome()}/dungeon.local.json`).then(t => { const mod = JSON.parse(t ?? "{}")?.newMenu; if (mod && typeof mod === "string") newMenu = mod; }).catch(() => {});
 
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.

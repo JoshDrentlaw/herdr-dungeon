@@ -1,4 +1,4 @@
-// Guild Hall: quests. A quest is a ticket (MOSS-8558) a party member is working on, found in its branch,
+// Guild Hall: quests. A quest is a ticket (ABC-8558) a party member is working on, found in its branch,
 // title, tab or space name. A review (PR 11167, a wt-review-* space) is a bounty. The Party list
 // (agents.js) groups the roster under its quests; a member with none is in the Tavern.
 import { appHome, exec, setShared, shared } from "herdr";
@@ -8,7 +8,7 @@ const TICKET = /\b([A-Z][A-Z0-9]+-\d+)\b/g;
 const NOT_TICKET = /^(UTF|ISO|SHA|GPT|RFC|MD|HTTP|TLS|IPV)\d*-/;
 export const ticketIn = s => [...(s ?? "").matchAll(TICKET)].map(m => m[1]).find(k => !NOT_TICKET.test(k));
 const PR = /\bPR[ #-]?(\d+)\b|review-(\d+)\b/i;
-// A branch's words after its type and ticket (feature/MOSS-8746-fix-login → "fix login"); "" if it names no ticket.
+// A branch's words after its type and ticket (feature/ABC-8746-fix-login → "fix login"); "" if it names no ticket.
 export const branchWords = b => /^(?:.*\/)?[a-z][a-z0-9]+-\d+[-_]?(.*)$/i.exec(b ?? "")?.[1].replace(/[-_]+/g, " ").trim() ?? "";
 
 // agents + their labels (labelsFor) -> Map(address -> quest). Members of one ticket share the quest object.
@@ -19,7 +19,7 @@ export function questsFor(list, labels) {
     const label = labels.get(a.address)?.label ?? "";
     const branch = xp[a.address]?.branch ?? "";
     const texts = [branch, label, a.title, a.tab_name, a.space_name].filter(Boolean);
-    // Branches can be lower case (feature/moss-1234); titles and names are matched upper case only, so "wt-8558" isn't one.
+    // Branches can be lower case (feature/abc-1234); titles and names are matched upper case only, so "wt-8558" isn't one.
     const ticket = texts.map(ticketIn).find(Boolean) ?? ticketIn(/\b[a-z][a-z0-9]+-\d+\b/.exec(branch)?.[0]?.toUpperCase());
     const pr = texts.map(s => PR.exec(s)).find(Boolean);
     const prNumber = pr && (pr[1] ?? pr[2]);
@@ -37,7 +37,7 @@ export function questsFor(list, labels) {
   return out;
 }
 
-// The quest hook: an executable ~/.config/herdr-app/quest, called as `quest MOSS-8746` (or `quest "PR 11167"`)
+// The quest hook: an executable ~/.config/herdr-app/quest, called as `quest ABC-8746` (or `quest "PR 11167"`)
 // in a member's folder, prints the quest's title on its first line (examples in quests/). Each id is asked at
 // most every 10 minutes and the answers are shared (dungeon.quests), so every copy shows them.
 // ids: Map(id -> folder). No hook, or a failing one, just leaves the branch's words.

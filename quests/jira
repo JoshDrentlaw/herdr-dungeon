@@ -1,5 +1,5 @@
 #!/bin/bash
-# Quest hook for Jira tickets: `quest MOSS-8746` prints the ticket's summary. Link it into place with
+# Quest hook for Jira tickets: `quest ABC-8746` prints the ticket's summary. Link it into place with
 #   ln -s quests/jira ~/.config/herdr-app/quest
 # PRs ("PR 11167") aren't Jira's, so it prints nothing for them and the sidebar keeps the branch's words.
 #

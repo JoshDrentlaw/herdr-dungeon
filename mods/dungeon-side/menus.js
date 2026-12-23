@@ -1,22 +1,23 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { appHome, closeOverlay, exec, home, keys, machines, openOverlay, panes, props, readTextFile, run, setShared, shared, spaces, terminals, window } from "herdr";
+import { appHome, closeOverlay, exec, home, keys, machines, notify, openOverlay, panes, props, readTextFile, run, setShared, shared, spaces, terminals, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import { L } from "./sidebar.js";
 import { CLASS_COLORS, bond, nameOf, otherHeroes, rollHero, wear } from "./party.js";
 import { moveTerminal } from "./move.js";
 import { peekAt } from "./agents.js";
+import { localItems, parseLocal, replaceRows, tabCommand } from "./local.js";
 import { AGES, STATES, filterOf, filtering } from "./realms.js";
 
-// The MOSS items (MOSS worktree, Review PR, worktree down) need a work setup that isn't part of this theme:
-// the moss-worktree mod and ~/dev/docker/bin/worktree. Without them, Herdr's own worktree items stay.
-const work = { mod: false, script: false };
-readTextFile(`${appHome()}/mods/moss-worktree/main.js`).then(t => { work.mod = t != null; });
-readTextFile(`${home()}/dev/docker/bin/worktree`).then(t => { work.script = t != null; });
-// A bin/worktree checkout: [_, parent folder, wt|ll, ticket or PR number].
-const CHECKOUT = /^(.*)\/(wt|ll)(?:-review)?-(\d+)(?:\/|$)/;
-// Run in a "down" tab: on success the tab closes its own pane; a failure stays to be read.
-const CLOSE_SELF = `herdr-app do pane.close --pane "$(herdr-app ls | jq -r --arg t "$HC_TERMINAL_ID" '.. | objects | select(.terminal? == $t) | .pane')" >/dev/null`;
+// Your own rows for these menus (local.js), read again each time one opens. Problems in the file are told once.
+let told = "";
+async function readLocal() {
+  const config = parseLocal(await readTextFile(`${appHome()}/dungeon.local.json`), home());
+  const problems = config.errors.join("\n");
+  if (problems && problems !== told) notify({ title: "dungeon.local.json", body: problems, level: "error" });
+  told = problems;
+  return config;
+}
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -76,6 +77,10 @@ export class SidebarMenu {
     this.colors = false;
     this.focus = cx.focus_handle();
     this.focus.focus();
+    this.local = parseLocal(null);
+    if (options.menu === "space" || options.menu === "follower") cx.spawn(async cx => {
+      try { this.local = await readLocal(); cx.notify(); } catch {}
+    });
     if (options.menu === "become") {
       this.scroll = ScrollHandle.new();
       // The agents a hero can bond to: user-level agent files (~/.claude/agents/<name>.md).
@@ -141,6 +146,15 @@ export class SidebarMenu {
     ];
   }
 
+  // Your rows for one menu and folder. space: where a dialog or a run's tab opens. tabFolder: where that tab
+  // starts, for a run that removes the folder. ends: what tabCommand may close or dismiss.
+  localRows(menu, folder, { space, tabFolder = () => folder, ends }) {
+    return localItems(this.local, menu, folder, home()).map(item => ({ ...item, icon: item.icon ?? "terminal", go: () => {
+      if (item.dialog) openOverlay({ mod: item.dialog, kind: "dialog", width: item.width ?? 440, height: item.height ?? 260, props: { ...item.props, space, folder } });
+      else run("tab.new", { space, folder: tabFolder(item), name: item.tab, argv: tabCommand(item, ends) });
+    } })).map(row => ({ ...row, action: () => { closeOverlay(props().overlay); row.go(); } }));
+  }
+
   spaceItems() {
     const { space: id } = this.options;
     const command = (label, icon, name) => ({ label, icon, hint: formatShortcut(keys().find(b => b.section === "global"
@@ -154,28 +168,11 @@ export class SidebarMenu {
         ...(action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }),
         props: { space: id, action } });
     } });
-    // bin/worktree's up and review, in place of Herdr's New worktree (as moss-menu does).
-    const moss = (label, action) => ({ label, icon: "git-branch", action: () => {
-      closeOverlay(props().overlay);
-      openOverlay({ mod: "moss-worktree", kind: "dialog", width: 520, height: 280, props: { space: id, folder: this.cwd, action } });
-    } });
-    // A bin/worktree checkout (~/dev/wt-8602, ~/dev/ll-review-123) gets `worktree down`
-    // in place of Herdr's Remove: that also stops its stack and drops its hosts entry.
-    // bin/worktree leaves Herdr alone, so a space's menu closes the space itself once down
-    // exits 0. A visitor row's menu (options.folder) has no space of its own: its id is the host's.
-    const m = this.cwd?.match(CHECKOUT);
-    const down = work.script && m && m[1] === `${home()}/dev` && { label: "worktree down", icon: "x", action: () => {
-      closeOverlay(props().overlay);
-      const args = [`${home()}/dev/docker/bin/worktree`, m[3], m[2] === "ll" ? "--ll" : "--slim"];
-      // On success the visitor's down tab (in the host space) closes its own pane; a failure stays to be read.
-      run("tab.new", { space: id, folder: this.cwd, name: `down ${m[3]}`, argv: this.options.folder
-        ? ["bash", "-c", `"$0" down "$1" "$2" && ${CLOSE_SELF}`, ...args]
-        : ["bash", "-c", '"$0" down "$1" "$2" && herdr-app do space.close --id "$3" --confirmed true >/dev/null', ...args, id] });
-    } };
+    // A visitor row's menu (options.folder) has no space of its own: its id is the host's, which must stay open.
+    const mine = menu => this.localRows(menu, this.cwd, { space: id, ends: { space: this.options.folder ? null : id } });
     const git = [
-      ...(this.git && work.mod ? [moss("MOSS worktree\u2026", "up"), moss("Review PR\u2026", "review")] : []),
-      ...(this.git ? [worktree("Open worktree", "open")] : []),
-      ...(this.git === "linked" ? [down || worktree("Remove worktree", "remove")] : []),
+      ...(this.git ? [...mine("realm"), worktree("Open worktree", "open")] : []),
+      ...(this.git === "linked" ? [worktree("Remove worktree", "remove"), ...mine("worktree")] : []),
     ];
     // Herdr's worktree dialog only takes a space, so it would act on the host's checkout: a visitor row
     // keeps just the items that take its folder.
@@ -183,14 +180,14 @@ export class SidebarMenu {
     // worktree, a space row's join it as a new tab.
     const moves = (this.options.guests ?? []).map(a => ({ label: `${this.options.folder ? "Move" : "Bring"} ${nameOf(a)} here`,
       icon: "chevron-right", action: () => { closeOverlay(props().overlay); moveTerminal(a, this.options.folder ? null : id); } }));
-    if (this.options.folder) return [...moves, ...(this.git ? [...(work.mod ? [moss("MOSS worktree\u2026", "up"), moss("Review PR\u2026", "review")] : []), ...(down ? [down] : [])] : [])];
-    return [
+    if (this.options.folder) return [...moves, ...(this.git ? mine("realm") : []), ...(this.git === "linked" ? mine("worktree") : [])];
+    return replaceRows([
       ...moves,
       command("Rename", "square-pen", "space.rename"),
       ...git,
       { label: "Color", icon: "circle-check", action: () => { this.colors = !this.colors; this.colorAt = -1; } },
       { ...command("Close", "x", "space.close"), separated: true },
-    ];
+    ]);
   }
 
   // Become…: a party row's session puts on another hero: a fresh roll, a free one from the roster, or one
@@ -222,8 +219,8 @@ export class SidebarMenu {
   }
 
   // A follower's menu: see it, keep it (beside its leader or in the space for its folder), or dismiss it.
-  // Dismiss ends its session (hc kill, then hc rm); it asks for a second click. A follower alone in a
-  // bin/worktree checkout can also take the checkout down with it, in a "down" tab beside its leader.
+  // Dismiss ends its session (hc kill, then hc rm); it asks for a second click. Your own rows come last; one
+  // that dismisses it first needs a second click too, and the matched folder to itself.
   follower() {
     const close = () => closeOverlay(props().overlay);
     const { address, leader, look } = this.options;
@@ -233,25 +230,22 @@ export class SidebarMenu {
     const spaceOf = a => { const tab = ps.find(p => p.terminal === a)?.tab; return tab && sp.find(s => s.tabs.some(c => c.id === tab)); };
     const mine = spaceOf(address), base = spaceOf(leader) ?? sp.find(s => s.active);
     const realm = sp.find(s => !s.machine && s.folder === k.cwd);
-    const m = k.cwd?.match(CHECKOUT);
-    const root = m?.[0].replace(/\/$/, "");
-    const alone = m && !terminals().some(x => x.address !== address && x.state === "live" && (x.cwd === root || x.cwd?.startsWith(`${root}/`)));
+    const busy = root => terminals().some(x => x.address !== address && x.state === "live" && (x.cwd === root || x.cwd?.startsWith(`${root}/`)));
+    const mineRows = this.localRows("follower", k.cwd, { space: base?.id, ends: { follower: address },
+      tabFolder: item => item.root?.replace(/\/[^/]*$/, "") || k.cwd }).filter(r => !r.first || !r.root || !busy(r.root));
     const end = `hc kill "$0"; hc wait "$0" >/dev/null 2>&1; hc rm "$0"`;
     const confirm = (id, label, act) => this.confirming === id
       ? { label: `Click again: ${label[0].toLowerCase()}${label.slice(1)}`, icon: "x", separated: true, action: () => { close(); act(); } }
       : { label, icon: "x", separated: true, action: () => { this.confirming = id; } };
-    return [
+    return replaceRows([
       mine ? { label: `Go to ${look.name}`, icon: "chevron-right", action: () => { close(); run("pane.focus", { terminal: address }); } }
         : { label: `Peek at ${look.name}`, icon: "search", action: () => { close(); peekAt(address, look); } },
       ...(!mine && base ? [{ label: "Keep as tab", icon: "plus", action: () => { close(); run("space.select", { id: base.id }); run("terminal.keep", { terminal: address }); } }] : []),
       ...(realm?.id !== base?.id && (!mine || mine.id !== realm?.id) ? [{ label: realm ? `Keep in ${realm.name}` : "Own realm", icon: "folder-plus",
         action: () => { close(); moveTerminal(address, realm?.id ?? null); } }] : []),
       confirm("dismiss", `Dismiss ${look.name}`, () => exec("sh", ["-c", end, address])),
-      ...(work.script && alone && m[1] === `${home()}/dev` ? [confirm("down", `Dismiss and worktree down ${m[3]}`, () =>
-        run("tab.new", { space: base?.id, folder: m[1], name: `down ${m[3]}`, argv: ["bash", "-c",
-          `${end.replaceAll("$0", "$3")}; "$0" down "$1" "$2" && ${CLOSE_SELF}`,
-          `${m[1]}/docker/bin/worktree`, m[3], m[2] === "ll" ? "--ll" : "--slim", address] }))] : []),
-    ];
+      ...mineRows.map((r, i) => r.first ? confirm(`mine-${i}`, r.label, r.go) : { ...r, separated: i === 0 }),
+    ]);
   }
 
   // The Combined sidebar's view menu (main.js openView): fold-alls, which close it, and the filter, which

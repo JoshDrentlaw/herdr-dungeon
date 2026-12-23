@@ -111,8 +111,7 @@ Rogue's helpers are Rogues; race and name still roll): its row shows that hero's
 and the realm it works in. Click a follower without a pane to peek at it. The peek's **Keep as tab** puts
 it beside its leader, and **Keep in `<realm>`** (or **Own realm**) puts it in the space for its own folder.
 Either way it stays under its leader in the party. Right-click a follower to go to or peek at it, keep it,
-or dismiss it (a second click confirms). A follower alone in a `bin/worktree` checkout can also be dismissed
-together with `worktree down`. Each session's terminal carries its hero's name as the `dungeon.hero`
+or dismiss it (a second click confirms). Each session's terminal carries its hero's name as the `dungeon.hero`
 label, so an agent can tell which helper is "Ellywick" (`hc get <t>`). The whole hero rides along as
 `dungeon.look`, so a Herdr window on another computer connected to that machine shows the same hero, and
 its character sheet reads the session's status line from that machine. Change a hero (Become…) from the
@@ -133,6 +132,36 @@ as you use them, with the countdown beside them, and a row only speaks up when i
 When a session finishes, it *returns from the quest*. When it hits a permission prompt, it *calls for
 aid*, and for a simple yes/no request the toast carries **Yes** and **No** buttons, so you can answer
 without switching tabs.
+
+## Add your own menu items
+
+Put a `dungeon.local.json` in `~/.config/herdr-app` to add rows to the sidebar's right-click menus. Git ignores
+it, so each computer can have its own. This one adds a deploy to every repo, and swaps Herdr's **Remove
+worktree** for your own script on folders like `~/code/shop-12`:
+
+```json
+{
+  "menus": {
+    "realm": [
+      { "label": "Deploy", "run": ["make", "deploy"] }
+    ],
+    "worktree": [
+      { "label": "Tear down {1}", "icon": "x", "replaces": "Remove worktree",
+        "folder": "~/code/shop-(\\d+)", "run": ["~/bin/teardown", "{1}"], "then": "close-space" }
+    ]
+  }
+}
+```
+
+- **Menus:** `realm` (anything in a git repo, worktrees included), `worktree` (linked worktrees only) and
+  `follower`.
+- **What a row does:** `run` starts a command in a new tab, which closes itself if the command succeeds.
+  `dialog` opens one of your own mods instead.
+- **`folder`** is a regex. The row shows only where it matches, and its groups fill `{1}`, `{2}` and so on.
+- **`"newMenu": "my-menu"`**, at the top level, makes the tab bar's **+** open your own mod.
+
+Menu edits apply the next time you open a menu; `newMenu` needs a restart. A mistake in the file shows as a toast,
+and the other rows keep working. Every option is listed at the top of `mods/dungeon-side/local.js`.
 
 ## Install
 
