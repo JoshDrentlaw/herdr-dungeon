@@ -6,8 +6,14 @@
 //        "state": "treating" | "needs" | "waiting" | "watching" | "discharged",
 //        "note": "one plain line", "since", "until" (epoch seconds; until: a countdown),
 //        "visits": [{ "at", "verdict": "approved" | "changes" | "deferred" | "none", "summary",
-//                     "flag": true if it has a message for you, "report": any key }] }] }   oldest visit first
-// and `temple report <key>` prints that visit's report as Markdown.
+//                     "flag": true if it has a message for you, "report": any key }],   oldest visit first
+//        "steps": true if `temple steps` knows this case (optional),
+//        "session": "free" (you can take it over) | "open" (you have it, open) | "held" (you have it, not open)
+//                   | null (optional) }] }
+// `temple report <key>` prints that visit's report as Markdown.
+// Only if you use "steps":   `temple steps <id>` prints [{ "at", "kind": "say" | "do", "text" }], oldest first.
+// Only if you use "session": `temple take <id>` keeps your automation off the case and prints how to open its
+//   session, { "folder", "argv" }; `temple back <id>` hands it back. Either may refuse: exit 1, the reason on stderr.
 export const ROOMS = [
   { state: "treating", name: "At the Altar", what: "being reviewed now", empty: "The altar is empty" },
   { state: "needs", name: "Calls for You", what: "needs you", empty: "Nobody needs you" },
@@ -33,7 +39,30 @@ export const inRoom = (board, state) => board.patients.filter(p => roomOf(p) ===
 export const shownCase = (board, picked) => board.patients.find(p => p.id === picked)
   ?? [...ROOMS.map(r => r.state), "discharged"].map(s => inRoom(board, s)[0]).find(Boolean) ?? null;
 
-export const flagged = p => p.visits.some(v => v.flag);
+// What the chart shows: a picked visit or "steps"; else the steps while it's being treated, else the last visit.
+export const shownView = (p, picked) => (picked === "steps" && p.steps) || p.visits.some(v => v.report === picked) ? picked
+  : p.steps && (p.state === "treating" || !p.visits.length) ? "steps" : p.visits[p.visits.length - 1]?.report ?? null;
+
+// What you've read (shared "temple.seen"): { base: when this began, at: { case id: when you last clicked it },
+// opened: { report key: 1 } }. Anything before base counts as read.
+// A case is unread when a visit ended, or it left, since you last clicked it; a new one until you first do.
+export const unread = (p, seen) => {
+  const at = seen.at[p.id], last = p.visits[p.visits.length - 1]?.at;
+  if (last === undefined && p.state !== "discharged") return at === undefined && p.since > seen.base;
+  return Math.max(last ?? 0, p.state === "discharged" ? p.since : 0) > (at ?? seen.base);
+};
+
+// A visit's message still stands until you open that visit. "Changes requested" also ends with a later approval.
+export const stands = (p, v, seen) => Boolean(v.flag) && v.at > seen.base && !seen.opened[v.report]
+  && !(v.verdict === "changes" && p.visits.some(x => x.at > v.at && x.verdict === "approved"));
+export const flagged = (p, seen) => p.visits.some(v => stands(p, v, seen));
+
+// seen after clicking these cases (and opening one report), without what left the board.
+export const read = (seen, board, ids, report, now) => {
+  const keep = (map, keys) => Object.fromEntries(keys.filter(k => k in map).map(k => [k, map[k]]));
+  const at = { ...seen.at, ...Object.fromEntries(ids.map(id => [id, now])) }, opened = report ? { ...seen.opened, [report]: 1 } : seen.opened;
+  return { base: seen.base, at: keep(at, board.patients.map(p => p.id)), opened: keep(opened, board.patients.flatMap(p => p.visits.map(v => v.report))) };
+};
 
 export const span = sec => {
   sec = Math.max(0, Math.round(sec));

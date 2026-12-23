@@ -4,8 +4,9 @@
 // (~/.claude/statusline-command.sh writes data/dungeon-tabs/xp/<claude pid>.json).
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, spaces, shared, home, theme, layoutOptions } from "herdr";
+import { agents, appHome, exec, terminals, panes, spaces, shared, setShared, home, notify, run, theme, layoutOptions } from "herdr";
 import { CLASS_COLORS, classOf, raceOf, nameOf, roleOf, coins } from "./party.js";
+import { heldCase } from "./held.js";
 import { portraitOf, layerPath, SIZE, SCALE } from "./portrait.js";
 
 // Same as dungeon-files: Jersey 10 gets hard to read below MIN px, so smaller text uses Geist.
@@ -48,11 +49,53 @@ export default class Sheet extends View {
     cx.timer.every(30000, cx => cx.notify());
   }
 
+  // Closes a session you took over in the Temple, then hands its case back. The hook refuses while the
+  // session is still open, so ask again until it's gone.
+  handBack(id, terminal, cx) {
+    if (this.handing) return;
+    this.handing = terminal; this.sure = null;
+    cx.notify();
+    cx.spawn(async cx => {
+      let why = "";
+      run("terminal.kill", { terminal });
+      for (let i = 0; i < 12; i++) {
+        await cx.sleep(500);
+        try {
+          const r = await exec(`${appHome()}/temple`, ["back", id], { timeout: 20000 });
+          if (r.code === 0) { why = null; break; }
+          why = r.stderr.trim().split("\n").pop() || "The temple hook refused";
+        } catch (e) { why = `The temple hook failed: ${e?.message ?? e}`; }
+      }
+      if (why === null) {
+        const { [id]: _, ...held } = shared("temple.held") ?? {};
+        setShared("temple.held", held);
+        notify({ title: `${id} handed back`, body: "The automatic reviews go on", level: "success" });
+      } else notify({ title: `${id} is still yours`, body: `${why}. Hand it back in the Temple`, level: "error", action: { name: "mod.open", args: { name: "dungeon-temple" } } });
+      this.handing = null;
+      cx.notify();
+    });
+  }
+
+  // One click when the hero rests; a second one within 5 s when it would cut work off.
+  handBackButton(t, id, terminal, busy) {
+    const asking = this.sure === terminal, handing = this.handing === terminal;
+    return div().id("hand-back").flex_none().px(8).py(4).border(2).border_color(asking ? t.blocked : t.border).map(T(13)).text_color(asking ? t.blocked : t.ansi11)
+      .cursor_pointer().hover(s => s.bg(t.hover)).tooltip(`Close this session and let the automatic reviews of ${id} go on`)
+      .child(handing ? "Handing back…" : asking ? "Still working. Click again to close it" : `Hand back ${id}`)
+      .on_click((_e, cx) => {
+        if (!busy || asking) return this.handBack(id, terminal, cx);
+        this.sure = terminal;
+        cx.timer.after(5000, cx => { this.sure = null; cx.notify(); });
+        cx.notify();
+      });
+  }
+
   render(cx) {
     const t = theme();
     const tab = (spaces().find(s => s.active)?.tabs ?? []).find(x => x.active);
     const all = panes().filter(p => p.tab === tab?.id);
     const lead = all.find(p => p.program?.agent) ?? all[0];
+    const held = lead?.terminal && heldCase(shared("temple.held"), terminals().find(k => k.address === lead.terminal)?.argv);
     const agent = lead && agents().find(a => a.pane === lead.pane);
     const xp = agent && shared("dungeon.xp")?.[agent.address];
     const cls = agent && classOf(agent.address);
@@ -92,6 +135,7 @@ export default class Sheet extends View {
               .child(word(STATUS_WORD[status] ?? status, status === "idle" ? t.dim : tone))
               .when(Boolean(agent.since), el => el.child(word(`· ⧗ ${age(Date.now() - agent.since)}`, t.dim)))))
             .when(Boolean(xp?.model), el => el.child(div().map(T(11)).text_color(t.dim).child(xp.model)))))
+        .when(Boolean(held), el => el.child(this.handBackButton(t, held, lead.terminal, Boolean(agent) && status !== "idle" && status !== "done")))
         .when(Boolean(xp), el => el
           .child(v_flex().gap(3)
             .child(h_flex().map(T(11)).text_color(t.dim)

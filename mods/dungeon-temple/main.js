@@ -3,8 +3,8 @@
 // too). What it shows comes from the temple hook; temple.js has the format.
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
-import { appHome, exec, layoutOptions, panes, props, shared, spaces, theme, window } from "herdr";
-import { ROOMS, bolds, clock, flagged, inRoom, parseBoard, sections, shownCase, span } from "./temple.js";
+import { appHome, closeOverlay, exec, layoutOptions, panes, checking, props, run, setShared, shared, spaces, theme, window } from "herdr";
+import { ROOMS, bolds, clock, flagged, inRoom, parseBoard, read, sections, shownCase, shownView, span, stands, unread } from "./temple.js";
 
 // Same as dungeon-sheet: Jersey 10 gets hard to read below MIN px, so smaller text uses Geist.
 const MIN = 16;
@@ -26,6 +26,9 @@ export default class Temple extends View {
     this.board = null; this.error = null; this.missing = false;
     this.picked = null; this.visit = null;
     this.reports = new Map();
+    this.steps = null;    // { id, list } of the case whose steps were asked last
+    this.notice = null;   // { id, text }: why a take-over or hand-back was refused
+    if (!checking() && !shared("temple.seen")) setShared("temple.seen", { base: Date.now() / 1000, at: {}, opened: {} });
     this.refresh(cx);
     // Only while its tab is on screen. The redraw also moves the clocks.
     cx.timer.every(5000, cx => { if (window()?.visible && this.onScreen()) this.refresh(cx); });
@@ -46,12 +49,59 @@ export default class Temple extends View {
         const board = r.code === 0 ? parseBoard(r.stdout) : new Error(`The temple hook failed: ${r.stderr.trim().split("\n").pop() || `exit ${r.code}`}`);
         // A bad answer keeps the last good board, under the error.
         this.missing = false;
-        if (board instanceof Error) this.error = board.message; else { this.board = board; this.error = null; }
+        if (board instanceof Error) this.error = board.message; else { this.board = board; this.error = null; await this.askSteps(); }
       } catch (e) {
         this.missing = !this.board;
         this.error = `The temple hook didn't run: ${e?.message ?? e}`;
       }
       this.asking = false;
+      cx.notify();
+    });
+  }
+
+  // The shown case's steps, when its chart shows them. Asked again with every refresh, so a run is followed live.
+  async askSteps() {
+    const p = this.board && shownCase(this.board, this.picked);
+    if (!p || shownView(p, this.visit) !== "steps") return;
+    let list = null;
+    try { const r = await hook(["steps", p.id]); if (r.code === 0) list = JSON.parse(r.stdout); } catch {}
+    this.steps = { id: p.id, list: Array.isArray(list) ? list : this.steps?.id === p.id ? this.steps.list : [] };
+  }
+
+  // Marks cases read, and the report on screen as opened. Only for clicks: a case the board picked itself
+  // stays unread, so coming back to the desk still shows what's new.
+  mark(ids) {
+    const p = this.board && shownCase(this.board, this.picked);
+    if (p) setShared("temple.seen", read(this.seen(), this.board, ids, ids.includes(p.id) ? shownView(p, this.visit) : null, Date.now() / 1000));
+  }
+
+  seen() { return shared("temple.seen") ?? { base: Infinity, at: {}, opened: {} }; }
+
+  show(view, cx) {
+    this.visit = view;
+    const p = this.board && shownCase(this.board, this.picked);
+    if (p) { this.picked = p.id; this.mark([p.id]); }
+    cx.spawn(async cx => { await this.askSteps(); cx.notify(); });
+    cx.notify();
+  }
+
+  // Take over: the hook keeps the automation off the case, then its session opens in a space of its own.
+  act(verb, p, cx) {
+    if (this.acting) return;
+    this.acting = true; this.notice = null;
+    cx.spawn(async cx => {
+      try {
+        const r = await hook([verb, p.id]);
+        if (r.code !== 0) this.notice = { id: p.id, text: r.stderr.trim().split("\n").pop() || `The temple hook refused to ${verb}` };
+        else if (verb === "take") {
+          const { folder, argv } = JSON.parse(r.stdout);
+          setShared("temple.held", { ...shared("temple.held"), [p.id]: argv });   // the sheet's Hand back finds the session by it
+          run("space.new", { machine: "", folder, argv });
+          if (props()?.overlay) closeOverlay(props().overlay);
+        } else { const { [p.id]: _, ...held } = shared("temple.held") ?? {}; setShared("temple.held", held); }
+      } catch (e) { this.notice = { id: p.id, text: `The temple hook failed: ${e?.message ?? e}` }; }
+      this.acting = false;
+      this.refresh(cx);
       cx.notify();
     });
   }
@@ -68,7 +118,7 @@ export default class Temple extends View {
     return null;
   }
 
-  pick(id, cx) { this.picked = id; this.visit = null; cx.notify(); }
+  pick(id, cx) { this.picked = id; this.notice = null; this.show(null, cx); }
 
   head(t, b, h) {
     const treating = inRoom(b, "treating"), needs = inRoom(b, "needs").length, busy = treating.length > 0;
@@ -89,12 +139,15 @@ export default class Temple extends View {
           : b.max ? `${treating.length} of ${b.max} altars in use` : "")));
   }
 
+  dot(t, p) { return div().id(`new-${p.id}`).size(7).flex_none().bg(t.accent).tooltip("New since you last clicked it"); }
+
   card(t, p, color, now, shown) {
     return v_flex().id(`case-${p.id}`).flex_none().p(8).gap(2).border(2).border_color(shown ? t.accent : t.border).bg(t.surface)
       .cursor_pointer().hover(s => s.bg(t.hover)).on_click((_e, cx) => this.pick(p.id, cx))
       .child(h_flex().gap(6).items_center().map(T(13))
         .child(div().flex_none().text_color(color).child(p.id))
-        .when(flagged(p), el => el.child(div().id(`flag-${p.id}`).flex_none().text_color(t.blocked).tooltip("A visit left a message for you").child("!")))
+        .when(flagged(p, this.seen()), el => el.child(div().id(`flag-${p.id}`).flex_none().text_color(t.blocked).tooltip("A visit left a message for you").child("!")))
+        .when(unread(p, this.seen()), el => el.child(this.dot(t, p)))
         .child(div().flex_1())
         .child(div().flex_none().text_color(t.dim).child(clock(p, now))))
       .when(Boolean(p.title), el => el.child(div().map(T(11.5)).truncate().text_color(t.foreground).child(p.title)))
@@ -117,32 +170,48 @@ export default class Temple extends View {
     const box = v_flex().flex_1().min_w(0).h_full().border(2).border_color(t.border).bg(t.canvas);
     if (!p) return box.p(12).map(T(12)).text_color(t.dim).child("No patients yet");
     const tone = { approved: t.done, changes: t.blocked, deferred: t.ansi11 };
-    const visit = p.visits.find(v => v.report === this.visit) ?? p.visits[p.visits.length - 1];
+    const view = shownView(p, this.visit), visit = p.visits.find(v => v.report === view);
     const text = visit && this.report(visit.report, cx);
+    const live = p.state === "treating";
+    const button = (id, label, tip, color, action) => div().id(id).flex_none().px(8).py(3).border(2).border_color(t.border).map(T(12)).text_color(color)
+      .cursor_pointer().hover(s => s.bg(t.hover)).tooltip(tip).child(label).on_click(action);
+    const chip = (id, on, tip, action) => h_flex().id(id).gap(5).px(6).py(2).border(1).border_color(on ? t.accent : t.border).bg(on ? t.selected : t.canvas)
+      .cursor_pointer().hover(s => s.bg(t.hover)).tooltip(tip).on_click(action);
     return box
       .child(v_flex().flex_none().px(12).py(8).gap(6).border_b(1).border_color(t.border)
         .child(h_flex().gap(10).items_center()
           .child(div().flex_none().map(T(15)).text_color(t.accent).child(p.id))
           .child(div().flex_1().min_w(0).truncate().map(T(12.5)).child(p.title ?? ""))
-          .when(Boolean(p.url), el => el.child(div().id("open-pr").flex_none().px(8).py(3).border(2).border_color(t.border).map(T(12)).text_color(t.accent)
-            .cursor_pointer().hover(s => s.bg(t.hover)).child("Open PR")
-            .on_click(() => { exec(window()?.platform === "macos" ? "open" : "xdg-open", [p.url]).catch(() => {}); }))))
+          .when(p.session === "free", el => el.child(button("take", "Take over", "Pause the automatic reviews of this PR and open its session", t.foreground, (_e, cx) => this.act("take", p, cx))))
+          .when(p.session === "held", el => el.child(button("reopen", "Reopen", "Open the session you took over again", t.foreground, (_e, cx) => this.act("take", p, cx))))
+          .when(p.session === "held" || p.session === "open", el => el.child(button("back", "Hand back", "Close the session first; then the automatic reviews go on", t.ansi11, (_e, cx) => this.act("back", p, cx))))
+          .when(Boolean(p.url), el => el.child(button("open-pr", "Open PR", p.url, t.accent, () => { exec(window()?.platform === "macos" ? "open" : "xdg-open", [p.url]).catch(() => {}); }))))
+        .when(this.notice?.id === p.id, el => el.child(div().map(T(12)).text_color(t.blocked).child(this.notice.text)))
         .child(div().map(T(11.5)).truncate().text_color(t.dim)
           .child([p.by && `by ${p.by}`, p.note, p.cost != null && `$${Number(p.cost).toFixed(2)} spent`].filter(Boolean).join(" · ")))
-        .when(p.visits.length > 0, el => el.child(h_flex().flex_wrap().gap(5).map(T(11.5)).children(p.visits.map((v, i) => {
-          const on = v === visit;
-          return h_flex().id(`visit-${i}`).gap(5).px(6).py(2).border(1).border_color(on ? t.accent : t.border).bg(on ? t.selected : t.canvas)
-            .cursor_pointer().hover(s => s.bg(t.hover)).tooltip(v.summary || VERDICT[v.verdict] || "Visit")
-            .on_click((_e, cx) => { this.visit = v.report; cx.notify(); })
+        .when(p.visits.length > 0 || Boolean(p.steps), el => el.child(h_flex().flex_wrap().gap(5).map(T(11.5))
+          .children(p.visits.map((v, i) => chip(`visit-${i}`, v === visit, v.summary || VERDICT[v.verdict] || "Visit", (_e, cx) => this.show(v.report, cx))
             .child(div().text_color(t.dim).child(day(v.at)))
             .child(div().text_color(tone[v.verdict] ?? t.muted).child(VERDICT[v.verdict] ?? v.verdict))
-            .when(Boolean(v.flag), el => el.child(div().text_color(t.blocked).child("!")));
-        })))))
-      .child(div().id(`report-${p.id}-${visit?.report ?? ""}`).flex_1().min_h(0).overflow_y_scrollbar().px(14).py(10)
+            .when(Boolean(v.flag), el => el.child(div().text_color(stands(p, v, this.seen()) ? t.blocked : t.dim).child("!")))))
+          .when(Boolean(p.steps), el => el.child(chip("steps", view === "steps", live ? "What the healer is doing now" : "What the healer did last", (_e, cx) => this.show("steps", cx))
+            .when(live, el => el.child(div().text_color(t.working).child("●").loop("opacity", { from: 0.3, to: 1, period: 1200 })))
+            .child(div().text_color(live ? t.working : t.muted).child(live ? "Live" : "Steps")))))))
+      .child(div().id(`report-${p.id}-${view ?? ""}`).flex_1().min_h(0).overflow_y_scrollbar().px(14).py(10)
         .font_family("Geist").text_size(14)
-        .child(!visit ? div().text_color(t.dim).child("No report yet: it arrives when the first review ends.")
+        .child(view === "steps" ? this.stepList(t, p) : !visit ? div().text_color(t.dim).child("No report yet: it arrives when the first review ends.")
           : text == null ? div().text_color(t.dim).child("Fetching the report…")
           : this.prose(t, visit.report, text)));
+  }
+
+  // Newest first, so a live run shows its latest step without scrolling.
+  stepList(t, p) {
+    const list = this.steps?.id === p.id ? this.steps.list : null;
+    if (!list?.length) return div().text_color(t.dim).child(list ? "No steps yet" : "Fetching the steps…");
+    return v_flex().gap(7).children([...list].reverse().map((s, i) => h_flex().items_start().gap(10)
+      .child(div().w(96).flex_none().text_color(t.dim).child(day(s.at)))
+      .child(div().flex_1().min_w(0).text_color(s.kind === "say" ? t.foreground : i ? t.muted : t.accent)
+        .child(s.kind === "say" ? s.text.replaceAll("**", "") : `· ${s.text}`))));
   }
 
   // Headings are drawn here, and bold is a highlight: Geist comes without a bold face, so Markdown's own
@@ -155,17 +224,20 @@ export default class Temple extends View {
   }
 
   gone(t, b, now, shown) {
-    const list = inRoom(b, "discharged");
+    const list = inRoom(b, "discharged"), seen = this.seen(), fresh = list.filter(p => unread(p, seen));
     return v_flex().w(250).flex_none().h_full().border(2).border_color(t.border).bg(t.canvas)
-      .child(div().flex_none().px(8).py(5).map(T(12)).text_color(t.dim).child("Blessed & Departed"))
+      .child(h_flex().flex_none().px(8).py(5).gap(6).items_center().map(T(12)).text_color(t.dim).child("Blessed & Departed").child(div().flex_1())
+        .when(fresh.length > 0, el => el.child(div().id("read-all").flex_none().text_color(t.accent).cursor_pointer().hover(s => s.text_color(t.foreground))
+          .tooltip("Mark these as read").on_click((_e, cx) => { this.mark(fresh.map(p => p.id)); cx.notify(); }).child(`${fresh.length} new`))))
       .child(v_flex().id("departed").flex_1().min_h(0).overflow_y_scrollbar().px(4).pb(6)
         .children(list.map(p => v_flex().id(`gone-${p.id}`).flex_none().px(6).py(4).gap(1).border_l(2).border_color(p.id === shown?.id ? t.accent : t.canvas)
           .cursor_pointer().hover(s => s.bg(t.hover)).on_click((_e, cx) => this.pick(p.id, cx))
-          .child(h_flex().gap(6).map(T(12)).child(div().text_color(t.muted).child(p.id))
+          .child(h_flex().gap(6).items_center().map(T(12)).when(fresh.includes(p), el => el.child(this.dot(t, p)))
+            .child(div().text_color(fresh.includes(p) ? t.foreground : t.muted).child(p.id))
             .child(div().text_color(p.note === "merged" ? t.ansi13 : t.dim).child(p.note ?? ""))
-            .when(flagged(p), el => el.child(div().id(`flag-${p.id}`).text_color(t.blocked).tooltip("A visit left a message for you").child("!")))
+            .when(flagged(p, seen), el => el.child(div().id(`flag-${p.id}`).text_color(t.blocked).tooltip("A visit left a message for you").child("!")))
             .child(div().flex_1()).child(div().text_color(t.dim).child(span(now - p.since))))
-          .when(Boolean(p.title), el => el.child(div().map(T(11)).truncate().text_color(t.dim).child(p.title))))));
+          .when(Boolean(p.title), el => el.child(div().map(T(11)).truncate().text_color(fresh.includes(p) ? t.muted : t.dim).child(p.title))))));
   }
 
   render(cx) {

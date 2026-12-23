@@ -126,6 +126,11 @@ If a script or daemon of yours runs PR reviews, the Temple shows how they're goi
 rests in the **Sanctuary** (reviewed, still watched) and the **Blessed & Departed**. Click a PR for its chart: every
 visit, the verdict and the full report. The healer is the hero bonded to your review agent, so `/recruit` your own.
 
+An orange square marks what's new since you last clicked it. If your hook supports it, you can also follow a review
+**Live**, or **Take over** its session: the automation leaves that PR alone while you talk to your healer yourself.
+**Hand back** on the character sheet closes the session and lets the automation go on. The one in the Temple only
+works once you've closed the session, so you can't end one by accident.
+
 The **Temple** button beside Sheet appears once there's a **temple hook**: an executable
 `~/.config/herdr-app/temple` that prints the cases as JSON. The format is at the top of
 `mods/dungeon-temple/temple.js`. The theme never talks to your git host itself. Restart Herdr after adding the hook.
