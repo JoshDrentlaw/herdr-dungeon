@@ -119,6 +119,17 @@ window on the machine the session runs on; the other window follows.
 
 ![Realms and followers](docs/legend.png)
 
+### The Temple: reviews your Head Cleric runs
+
+If a script or daemon of yours runs PR reviews, the Temple shows how they're going: what's **At the Altar**
+(being reviewed), what **Calls for You**, what's **Awaiting Omens** (queued, or holding a verdict for others), what
+rests in the **Sanctuary** (reviewed, still watched) and the **Blessed & Departed**. Click a PR for its chart: every
+visit, the verdict and the full report. The healer is the hero bonded to your review agent, so `/recruit` your own.
+
+The **Temple** button beside Sheet appears once there's a **temple hook**: an executable
+`~/.config/herdr-app/temple` that prints the cases as JSON. The format is at the top of
+`mods/dungeon-temple/temple.js`. The theme never talks to your git host itself. Restart Herdr after adding the hook.
+
 ### Supplies
 
 Usage limits are shared by every session, so they're party gear in the **Treasury**, not character stats.
@@ -190,6 +201,7 @@ installs layouts.
 | `mods/dungeon-side` | Left sidebar: Treasury (coins and supplies), Realms, Party roster with its quests. Holds the master `party.js`. |
 | `mods/dungeon-sheet` | Character sheet: portrait, stats, loot, spellbook. |
 | `mods/dungeon-tabs`, `-pane`, `-toast`, `-changes`, `-files` | Tab cards, pane headers, game-event toasts, and the side panels. |
+| `mods/dungeon-temple` | The Temple: the review board, fed by your temple hook. |
 | `mods/dungeon-peek` | The peek over a follower's terminal: Keep as tab, Keep in `<realm>`, Own realm. |
 | `layouts/dungeon.json`, `themes/dungeon.json`, `backgrounds/` | The layout, colors and stone wall. |
 | `statusline/statusline-command.sh` | Claude Code status line. Writes the XP, gold, supplies and spellbook data the mods read. |

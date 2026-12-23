@@ -12,4 +12,5 @@ node heroes-check.mjs | tail -1
 node realms-check.mjs | tail -1
 node order-check.mjs | tail -1
 node local-check.mjs | tail -1
+node temple-check.mjs | tail -1
 bash spell-check.sh

@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "overlay": { "width": 0.65, "height": 0.88 },
+  "palette": [
+    { "title": "Temple", "command": "mod.open", "args": { "name": "dungeon-temple" }, "words": "reviews cleric pr patients" }
+  ]
+}
