@@ -3,14 +3,16 @@
 // too). What it shows comes from the temple hook; temple.js has the format.
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
-import { appHome, closeOverlay, exec, layoutOptions, panes, checking, props, run, setShared, shared, spaces, theme, window } from "herdr";
-import { ROOMS, bolds, clock, flagged, inRoom, parseBoard, read, sections, shownCase, shownView, span, stands, unread } from "./temple.js";
+import { appHome, closeOverlay, exec, layoutOptions, panes, checking, props, run, setShared, settings, shared, spaces, theme, window } from "herdr";
+import { LABEL, ROOMS, bedRow, blessed, bolds, clock, flagged, inRoom, parseBoard, read, sections, shownCase, shownView, span, stands, unread } from "./temple.js";
 
 // Same as dungeon-sheet: Jersey 10 gets hard to read below MIN px, so smaller text uses Geist.
 const MIN = 16;
 const T = n => el => { const s = Number(layoutOptions().label_size ?? 100) / 100 * n; return s >= MIN ? el.text_size(s) : el.font_family("Geist").text_size(n); };
 const VERDICT = { approved: "Approved", changes: "Changes requested", deferred: "Verdict held", none: "No verdict" };
 const hook = args => exec(`${appHome()}/temple`, args, { timeout: 20000 });
+const ART = "mods/dungeon-temple/art", WARD = 240;
+const ROOM_ART = { treating: "altar", needs: "calls", waiting: "omens", watching: "sanctuary" };
 const day = at => { const d = new Date(at * 1000), two = n => String(n).padStart(2, "0"); return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`; };
 
 // The hero bonded to the review agent; without a bond, a Human Cleric with the agent's name.
@@ -25,6 +27,7 @@ export default class Temple extends View {
   init(_props, cx) {
     this.board = null; this.error = null; this.missing = false;
     this.picked = null; this.visit = null;
+    this.wide = 1100;      // the ward's width, measured once drawn
     this.reports = new Map();
     this.steps = null;    // { id, list } of the case whose steps were asked last
     this.notice = null;   // { id, text }: why a take-over or hand-back was refused
@@ -49,7 +52,7 @@ export default class Temple extends View {
         const board = r.code === 0 ? parseBoard(r.stdout) : new Error(`The temple hook failed: ${r.stderr.trim().split("\n").pop() || `exit ${r.code}`}`);
         // A bad answer keeps the last good board, under the error.
         this.missing = false;
-        if (board instanceof Error) this.error = board.message; else { this.board = board; this.error = null; await this.askSteps(); }
+        if (board instanceof Error) this.error = board.message; else { this.board = board; this.error = null; const n = inRoom(board, "needs").length; if (!checking() && n !== shared("temple.needs")) setShared("temple.needs", n); await this.askSteps(); }
       } catch (e) {
         this.missing = !this.board;
         this.error = `The temple hook didn't run: ${e?.message ?? e}`;
@@ -141,29 +144,42 @@ export default class Temple extends View {
 
   dot(t, p) { return div().id(`new-${p.id}`).size(7).flex_none().bg(t.accent).tooltip("New since you last clicked it"); }
 
-  card(t, p, color, now, shown) {
-    return v_flex().id(`case-${p.id}`).flex_none().p(8).gap(2).border(2).border_color(shown ? t.accent : t.border).bg(t.surface)
-      .cursor_pointer().hover(s => s.bg(t.hover)).on_click((_e, cx) => this.pick(p.id, cx))
-      .child(h_flex().gap(6).items_center().map(T(13))
-        .child(div().flex_none().text_color(color).child(p.id))
-        .when(flagged(p, this.seen()), el => el.child(div().id(`flag-${p.id}`).flex_none().text_color(t.blocked).tooltip("A visit left a message for you").child("!")))
-        .when(unread(p, this.seen()), el => el.child(this.dot(t, p)))
-        .child(div().flex_1())
-        .child(div().flex_none().text_color(t.dim).child(clock(p, now))))
-      .when(Boolean(p.title), el => el.child(div().map(T(11.5)).truncate().text_color(t.foreground).child(p.title)))
-      .child(div().map(T(11.5)).max_h(Math.round(44 * Number(layoutOptions().label_size ?? 100) / 100)).overflow_hidden().text_color(t.muted).child(p.note ?? ""));
+  // A patient in bed: the sprite, what's news above it, its name and clock below. The rest is in the tooltip and the chart.
+  bed(t, p, state, color, now, shown, k) {
+    const news = flagged(p, this.seen()), sprite = image(`${ART}/patient-${state}.svg`).w(24 * k).h(20 * k).absolute().left(0);
+    return v_flex().id(`case-${p.id}`).flex_none().w(Math.max(24 * k, LABEL)).items_center().pb(2).border_b(2).border_color(shown ? t.accent : "#00000000")
+      .cursor_pointer().hover(s => s.bg(t.foreground + "18")).on_click((_e, cx) => this.pick(p.id, cx))
+      .tooltip([p.title, p.note, news && "A visit left a message for you"].filter(Boolean).join("\n"))
+      .child(div().relative().w(24 * k).h(24 * k)
+        // The one who needs you waves; the others lie still.
+        .child(state === "needs" ? sprite.loop("top", { from: 4 * k - 3, to: 4 * k, period: 700 }) : sprite.top(4 * k))
+        .when(state === "watching" && blessed(p), el => el.child(image(`${ART}/halo.svg`).w(16 * k).h(6 * k).absolute().left(-k).loop("top", { from: 0, to: k, period: 1800 })))
+        .child(h_flex().absolute().top(0).right(0).gap(3).items_center()
+          .when(news, el => el.child(div().px(5).h(16).line_height(1).bg("#0e0a08").map(T(13)).text_color(t.blocked).child("!")))
+          .when(unread(p, this.seen()), el => el.child(div().p(2).bg("#0e0a08").child(this.dot(t, p))))))
+      .child(div().line_height(1.2).map(T(11.5)).text_color(color).whitespace_nowrap().child(p.id))
+      .child(div().line_height(1.2).map(T(11)).text_color(t.muted).whitespace_nowrap().child(clock(p, now)));
   }
 
-  room(t, b, r, now, shown) {
-    const list = inRoom(b, r.state);
+  // A room of the ward: its backdrop at 3x, centred (a narrow room crops the sides), and the beds on its floor.
+  // An empty room has its lights down.
+  room(t, b, r, now, shown, first) {
+    const list = inRoom(b, r.state), lit = list.length > 0, width = this.wide / ROOMS.length;
     const color = { treating: t.working, needs: t.blocked, waiting: t.ansi11, watching: t.done }[r.state];
-    return v_flex().flex_1().min_w(0).h_full().border(2).border_color(list.length ? color + "88" : t.border).bg(t.canvas)
-      .child(h_flex().id(`room-${r.state}`).flex_none().px(8).py(5).gap(6).map(T(12)).tooltip(r.what)
-        .child(div().min_w(0).truncate().text_color(list.length ? color : t.dim).child(r.name))
-        .child(div().flex_1()).when(list.length > 0, el => el.child(div().flex_none().text_color(t.dim).child(String(list.length)))))
-      .child(v_flex().id(`beds-${r.state}`).flex_1().min_h(0).overflow_y_scrollbar().px(6).pb(6).gap(6)
-        .children(list.length ? list.map(p => this.card(t, p, color, now, p.id === shown?.id))
-          : [div().px(2).map(T(11.5)).text_color(t.dim).child(r.empty)]));
+    const left = (width - 360) / 2, { k, fits } = bedRow(list.length, width - 18);
+    // Over the two standing candles, whose wicks are at 34 and 88: they flare while someone is treated.
+    const flare = (x, period) => image(`${ART}/candle-flame.svg`).w(24).h(36).absolute().left(left + (x - 4) * 3).top(36).loop("opacity", { from: 0.45, to: 1, period });
+    return v_flex().w(width).flex_none().h_full().when(!first, el => el.border_l(2).border_color(t.border))
+      .child(h_flex().id(`room-${r.state}`).flex_none().h(28).px(8).gap(6).items_center().map(T(12)).bg(t.canvas).border_b(2).border_color(lit ? color : t.border).tooltip(r.what)
+        .child(div().min_w(0).truncate().text_color(lit ? color : t.dim).child(r.name))
+        .child(div().flex_1()).when(lit, el => el.child(div().flex_none().text_color(t.dim).child(String(list.length)))))
+      .child(div().relative().w_full().h(WARD).overflow_hidden().bg("#0e0a08")
+        .child(image(`${ART}/room-${ROOM_ART[r.state]}.svg`).w(360).h(240).absolute().top(0).left(left).opacity(lit ? 1 : 0.4))
+        .when(lit && r.state === "treating", el => el.child(flare(34, 420)).child(flare(88, 560)))
+        .child(lit ? h_flex().id(`beds-${r.state}`).absolute().left(0).bottom(0).w_full().px(8).pb(2).gap(6).items_end().overflow_x_scroll()
+            .when(fits, el => el.justify_center())
+            .children(list.map(p => this.bed(t, p, r.state, color, now, p.id === shown?.id, k)))
+          : h_flex().absolute().left(0).bottom(34).w_full().justify_center().map(T(12)).text_color(t.dim).child(r.empty)));
   }
 
   chart(t, p, cx) {
@@ -251,7 +267,9 @@ export default class Temple extends View {
     const shown = shownCase(b, this.picked);
     return root.child(this.head(t, b, healer(b.agent)))
       .when(Boolean(this.error), el => el.child(div().flex_none().px(16).py(4).map(T(12)).text_color(t.blocked).child(this.error)))
-      .child(h_flex().h(210).flex_none().px(10).pt(10).gap(8).items_start().children(ROOMS.map(r => this.room(t, b, r, now, shown))))
+      .child(div().id("ward").flex_none().mx(10).mt(10).border(2).border_color(t.border)
+        .on_size_change((size, cx) => { const w = size.width / settings().zoom - 4; if (w !== this.wide) { this.wide = w; cx.notify(); } })
+        .child(h_flex().w_full().h(WARD + 28).overflow_hidden().items_start().children(ROOMS.map((r, i) => this.room(t, b, r, now, shown, !i)))))
       .child(h_flex().flex_1().min_h(0).p(10).gap(8).items_start().child(this.chart(t, shown, cx)).child(this.gone(t, b, now, shown)));
   }
 }

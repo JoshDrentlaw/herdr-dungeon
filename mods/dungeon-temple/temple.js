@@ -64,6 +64,17 @@ export const read = (seen, board, ids, report, now) => {
   return { base: seen.base, at: keep(at, board.patients.map(p => p.id)), opened: keep(opened, board.patients.flatMap(p => p.visits.map(v => v.report))) };
 };
 
+// The beds in a room this wide: k, how big they're drawn (3x while they fit side by side, else 2x), and whether
+// the row fits then; if not, it scrolls. A bed is 24 wide, but never narrower than its label; the gap is 6.
+export const LABEL = 58;
+export function bedRow(n, width) {
+  const fits = k => n * (Math.max(24 * k, LABEL) + 6) - 6 <= width;
+  const k = fits(3) ? 3 : 2;
+  return { k, fits: fits(k) };
+}
+// A case whose last word was an approval wears the halo. A held verdict or a visit without one changes nothing.
+export const blessed = p => p.visits.filter(v => v.verdict === "approved" || v.verdict === "changes").pop()?.verdict === "approved";
+
 export const span = sec => {
   sec = Math.max(0, Math.round(sec));
   const m = Math.floor(sec / 60);

@@ -119,6 +119,17 @@ window on the machine the session runs on; the other window follows.
 
 ![Realms and followers](docs/legend.png)
 
+### Files and Changes: a wide side panel
+
+**Files** and **Changes** need more room than the character sheet, so opening one folds the sidebar and gives its
+width to the panel. Your terminal keeps its size. **Sheet** puts everything back.
+
+- **Files** has the tree beside an editor with syntax highlighting. Ctrl+S (or **Save**) saves. A file an agent
+  changes updates as you watch; if you have unsaved edits it warns you instead, and never saves over the agent's
+  version. Unsaved edits survive switching files and realms, but not restarting Herdr. Files on another machine,
+  over 400 KB, or with mixed line endings are read-only.
+- **Changes** has the changed files beside the diff. Its **Commit** button commits everything it lists.
+
 ### The Temple: reviews your Head Cleric runs
 
 If a script or daemon of yours runs PR reviews, the Temple shows how they're going: what's **At the Altar**
@@ -126,12 +137,15 @@ If a script or daemon of yours runs PR reviews, the Temple shows how they're goi
 rests in the **Sanctuary** (reviewed, still watched) and the **Blessed & Departed**. Click a PR for its chart: every
 visit, the verdict and the full report. The healer is the hero bonded to your review agent, so `/recruit` your own.
 
+The four rooms are one ward, with each PR a patient in bed. A room lights up when someone is in it, the altar's candles
+flare during a review, a patient who needs you waves, and an approved one wears a halo. Hover a bed for its title.
+
 An orange square marks what's new since you last clicked it. If your hook supports it, you can also follow a review
 **Live**, or **Take over** its session: the automation leaves that PR alone while you talk to your healer yourself.
 **Hand back** on the character sheet closes the session and lets the automation go on. The one in the Temple only
 works once you've closed the session, so you can't end one by accident.
 
-The **Temple** button beside Sheet appears once there's a **temple hook**: an executable
+The **Temple** button beside Sheet, with a red count of the cases that need you, appears once there's a **temple hook**: an executable
 `~/.config/herdr-app/temple` that prints the cases as JSON. The format is at the top of
 `mods/dungeon-temple/temple.js`. The theme never talks to your git host itself. Restart Herdr after adding the hook.
 

@@ -1,7 +1,9 @@
-// A lazy file browser for the focused pane's folder, with bounded read-only previews.
+// A lazy file browser for the focused pane's folder.
+// Dungeon: with an editor (Ctrl+S saves), and the tree beside the file when the panel is wide enough.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props, layoutOptions } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, writeTextFile, watchFolder, theme, settings, window, props, layoutOptions } from "herdr";
+import { indentOf, languageOf, toDisk } from "./edit.js";
 
 // Dungeon: scale text by the layout's Label size. Jersey 10 gets hard to read
 // below MIN px, so text that would land under it uses Geist at its original size.
@@ -60,7 +62,9 @@ function location() {
 }
 const key = () => JSON.stringify(location());
 const under = (root, path) => `${root.endsWith("/") ? root : root + "/"}${path}`;
-const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
+const BIG = 400000;
+// The tree goes beside the file from this width (px at zoom 1).
+const BESIDE = 640;
 const PER_FOLDER = 500, TOTAL = 5000;
 
 async function directory(path, on) {
@@ -91,8 +95,11 @@ async function directory(path, on) {
 export default class Files extends View {
   init(_props, cx) {
     this.saved = new Map();
+    this.drafts = new Map();   // unsaved edits by absolute path: { text, base }
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
     this.refresh(cx);
+    // Also while another window has the keyboard: an agent's edits show as they land.
+    cx.timer.every(2000, cx => { if (this.full && window()?.visible) cx.spawn(async cx => { if (await this.follow()) cx.notify(); }); });
     cx.timer.every(500, cx => this.refreshIfDue(cx));
   }
 
@@ -236,23 +243,97 @@ export default class Files extends View {
     cx.notify();
   }
 
+  unsaved(path) { return path === this.file ? this.dirty : !this.on && this.drafts.has(under(this.root, path)); }
+
+  // The text itself decides, not this.dirty: that one follows the editor's change event, only for drawing.
+  edited() { return Boolean(this.code && this.full) && this.code.value() !== this.start; }
+
+  // Puts the open file's unsaved edits aside, so another file, or another space, can show meanwhile.
+  stash() {
+    if (!this.code || !this.full) return;
+    if (this.edited()) this.drafts.set(this.full, { text: this.code.value(), base: this.base });
+    else this.drafts.delete(this.full);
+  }
+
   show(path, cx) {
+    this.stash();
     this.code?.release(); this.code = null; this.file = path; this.fileError = null;
+    this.full = null; this.base = null; this.dirty = false; this.stale = false; this.note = null; this.locked = null;
     if (!path || !cx) return;
-    const context = this.context, root = this.root, on = this.on;
+    const context = this.context, full = under(this.root, path), on = this.on;
+    const showing = this.showing = {};
     cx.spawn(async cx => {
       try {
-        const text = await readTextFile(under(root, path), { on });
-        if (this.file !== path || !this.current(context)) return;
-        if (text === null) { this.fileError = "This file is no longer available"; return; }
-        if (text.includes("\0")) { this.fileError = "Binary file · no text preview"; return; }
-        const t = theme(), ext = path.includes(".") ? path.split(".").pop() : "txt";
-        this.code = EditorState.new({ language: LANG[ext] ?? ext, readonly: true,
-          value: text.length > 400000 ? text.slice(0, 400000) + "\n… (file truncated)" : text,
-          syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 } });
-      } catch { if (this.file === path && this.current(context)) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
+        const text = await readTextFile(full, { on });
+        if (this.showing !== showing || this.file !== path || !this.current(context)) return;
+        const draft = on ? null : this.drafts.get(full);
+        if (text === null && !draft) { this.fileError = "This file is no longer available"; return; }
+        if (text?.includes("\0")) { this.fileError = "Binary file · no text preview"; return; }
+        const t = theme(), base = draft?.base ?? text, indent = indentOf(base), big = base.length > BIG;
+        const make = (value, readonly) => EditorState.new({ language: languageOf(path, base), readonly, value, tab_size: indent.size, hard_tabs: indent.tabs,
+          syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.muted, function: t.ansi4, type: t.ansi3, number: t.ansi1, boolean: t.ansi1, constant: t.ansi6, variable: t.foreground, operator: t.ansi6 } });
+        const code = make(big ? base.slice(0, BIG) + "\n… (file truncated)" : base, Boolean(on) || big);
+        // What the editor made of the text. If it can't be turned back into the file as it was, editing could
+        // change lines you never touched, so the file stays read-only.
+        const start = code.value(), exact = big || toDisk(start, base) === base;
+        this.locked = on ? "read-only: on another machine" : big ? "read-only: too large" : exact ? null : "read-only: mixed line endings";
+        this.code = code;
+        if (!exact) { this.code = make(base, true); code.release(); }
+        this.base = base; this.start = start; this.stale = Boolean(draft) && draft.base !== text;
+        if (this.locked) return;
+        this.full = full;
+        if (draft) { code.set_value(draft.text); this.dirty = true; }
+        code.on("change", (_e, cx) => {
+          if (this.code !== code) return;
+          const dirty = code.value() !== this.start;
+          if (dirty !== this.dirty) { this.dirty = dirty; cx.notify(); }
+        });
+      } catch { if (this.showing === showing) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
       finally { cx.notify(); }
     });
+  }
+
+  // The open file changed on disk (an agent edited it): shows the new text, unless you have unsaved edits.
+  // True if there's something new to draw.
+  async follow() {
+    const code = this.code, full = this.full;
+    if (!code || !full) return false;
+    const text = await readTextFile(full).catch(() => undefined);
+    if (text === undefined || this.code !== code || this.saving) return false;
+    const stale = this.stale;
+    if (text === this.base) { this.stale = false; return stale; }
+    if (this.edited() || text === null || text.includes("\0") || text.length > BIG) { this.stale = true; return !stale; }
+    const at = code.selected_range();
+    code.set_value(text);
+    this.base = text; this.start = code.value(); this.dirty = false; this.stale = false;
+    const end = this.start.length;
+    code.set_selected_range({ start: Math.min(at.start, end), end: Math.min(at.end, end) });
+    return true;
+  }
+
+  save(cx) {
+    const code = this.code, full = this.full;
+    if (!code || !full || !this.edited() || this.saving) return;
+    const value = code.value(), text = toDisk(value, this.base);
+    this.saving = true; this.note = null;
+    cx.spawn(async cx => {
+      try {
+        // Refused if the file isn't what it was when you opened it.
+        await writeTextFile(full, text, this.base);
+        this.drafts.delete(full);
+        if (this.code === code) { this.base = text; this.start = value; this.dirty = code.value() !== value; this.stale = false; }
+      } catch (e) {
+        if (this.code === code) { if (String(e).includes("changed outside")) this.stale = true; else this.note = `Not saved: ${e?.message ?? e}`; }
+      } finally { this.saving = false; cx.notify(); }
+    });
+  }
+
+  // Drops your edits and shows the file as it is on disk.
+  reload(cx) {
+    this.drafts.delete(this.full);
+    this.code?.release(); this.code = null;   // so show() doesn't put the edits aside again
+    this.show(this.file, cx);
+    cx.notify();
   }
 
   rows(prefix, depth, out, t) {
@@ -260,11 +341,12 @@ export default class Files extends View {
     for (const entry of this.entries.get(prefix) ?? []) {
       if (out.length >= TOTAL) break;
       const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[under(this.root, path)];
-      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
+      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer().when(this.file === path, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path, cx))
         .child(entry.dir ? svg(`mods/dungeon-files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
         .child(svg(`mods/dungeon-files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(t.muted))
         .child(div().flex_1().min_w(0).truncate().child(entry.name))
+        .when(this.unsaved(path), el => el.child(div().size(7).flex_none().bg(t.accent)))
         .when(Boolean(mark), el => el.child(div().map(T(11)).text_color(mark === "A" ? t.ansi2 : mark === "D" || mark === "U" ? t.ansi1 : t.blocked).child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out, t);
     }
@@ -277,19 +359,38 @@ export default class Files extends View {
     const t = theme();
     const font = this.code ? settings() : null;
     const bare = props()?.bare === true;
+    const beside = (this.width ?? 0) / settings().zoom >= BESIDE;
+    const tree = v_flex().id("files-tree").min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))
+      .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).map(T(12)).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
+      .when(this.limited, el => el.child(div().p(8).map(T(11)).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")));
+    const button = (id, label, tip, color, action) => div().id(id).flex_none().px(8).border(1).border_color(t.border).text_color(color).cursor_pointer()
+      .hover(s => s.bg(t.hover)).tooltip(tip).on_click((_e, cx) => action(cx)).child(label);
+    const file = () => this.code
+      ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0)
+      : div().p(12).text_color(t.dim).child(this.fileError || "Loading file…");
     return v_flex().id("files").size_full().min_h(0).overflow_hidden().text_color(t.foreground).map(T(13))
+      .on_size_change(({ width }, cx) => { if (width !== this.width) { this.width = width; cx.notify(); } })
+      .on_key_down((e, cx) => {
+        if (e.key !== "s" || !(e.modifiers.control || e.modifiers.platform) || e.modifiers.alt || e.modifiers.shift) return;
+        cx.stop_propagation(); this.save(cx); cx.notify();
+      })
       .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
       .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
         .when(bare, el => el.map(T(12.5)))
         .when(!bare, el => el.border_b(1).border_color(t.border))
-        .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
+        .when(Boolean(this.file) && !beside, el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
         .child((bare ? div().font_medium() : div().font_semibold()).child("Files"))
-        .child(div().flex_1().min_w(0).truncate().text_right().map(T(bare ? 12.5 : 12)).text_color(t.dim).child(this.file ?? this.root?.split(/[\\/]/).pop() ?? "")))
-      .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))
-        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).map(T(12)).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
-        .when(this.limited, el => el.child(div().p(8).map(T(11)).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
-      .when(Boolean(this.file), el => el.child(this.code
-        ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0)
-        : div().p(12).text_color(t.dim).child(this.fileError || "Loading file…")));
+        .child(div().flex_1().min_w(0).truncate().text_right().map(T(bare ? 12.5 : 12)).text_color(this.dirty ? t.foreground : t.dim).child(this.file ?? this.root?.split(/[\\/]/).pop() ?? ""))
+        .when(Boolean(this.locked), el => el.child(div().flex_none().text_color(t.dim).child(this.locked)))
+        .when(this.dirty, el => el.child(button("files-save", this.saving ? "Saving…" : "Save", "Save this file (Ctrl+S)", t.accent, cx => { this.save(cx); cx.notify(); }))))
+      .when(this.stale || Boolean(this.note), el => el.child(h_flex().flex_none().px(14).py(4).gap(8).items_center().bg(t.raised).map(T(12)).text_color(t.blocked)
+        .child(div().flex_1().min_w(0).child(this.stale ? "This file changed on disk since you opened it, so your edits can't be saved over it." : this.note))
+        .when(this.stale, el => el.child(button("files-reload", "Drop my edits", "Show the file as it is on disk", t.foreground, cx => this.reload(cx))))))
+      .when(beside, el => el.child(h_flex().flex_1().min_h(0).items_start().border_t(1).border_color(t.border)
+        .child(tree.w(280).flex_none().h_full())
+        .child(v_flex().flex_1().min_w(0).h_full().border_l(1).border_color(t.border)
+          .child(this.file ? file() : div().p(12).text_color(t.dim).child("Pick a file to read or edit it")))))
+      .when(!beside && !this.file, el => el.child(tree.flex_1()))
+      .when(!beside && Boolean(this.file), el => el.child(file()));
   }
 }

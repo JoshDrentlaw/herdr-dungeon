@@ -53,8 +53,9 @@ the sidebar, tabs and pane headers scale with the Label size option instead.
 
 **Work area**: a **tab row** (72px) of inventory-card tabs, one per tab, with the session's sprite; a
 "+" button for a new tab. Below it, 8px margins around the **pane** (`dungeon-pane` headers on each
-terminal) and a **side panel** (368px, 280–900) that stacks three views: the **character sheet**
-(default), **Files** and **Changes**.
+terminal) and a **side panel** (368px, 280–1400) that stacks three views: the **character sheet**
+(default), **Files** and **Changes**. Files and Changes fold the sidebar and take its width (list left, file or
+diff right); going back to the sheet restores both sizes.
 
 **The character sheet**: a 64×64 layered portrait (race body, class outfit, rolled extras: capes, pets,
 wings, scars, beards, hats, a second item), "Name the Race Class", Level and an XP bar (context window
