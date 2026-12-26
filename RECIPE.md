@@ -141,8 +141,8 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   skill goes to `~/.claude/skills/recruit/`. The repo's `install.sh` does all of it.
 - **The status line is part of the theme.** Without it in Claude Code's `settings.json`
   (`"statusLine": {"type": "command", "command": "bash ~/.claude/dungeon-statusline.sh"}`) the sheet and
-  gold stay empty and the supplies always read full. It needs `jq`. Its agent detection reads `/proc` (Linux); elsewhere it
-  falls back quietly.
+  gold stay empty and the supplies always read full. It needs `jq`. On Windows it runs in Git Bash; name that
+  `bash.exe` by its full path, as a bare `bash` can be WSL's (`install.sh` does).
 - Herdr's live reload doesn't follow symlinks: copy files into place, or reload with `app.restart`.
 - A person's own menu rows come from `~/.config/herdr-app/dungeon.local.json` (gitignored; the format is at the
   top of `mods/dungeon-side/local.js`). It can also name the mod "+" opens. Without it the menus show only

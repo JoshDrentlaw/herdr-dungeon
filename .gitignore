@@ -2,6 +2,7 @@
 # Ignore everything, then track only the theme's own files.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/RECIPE.md
 !/preview.png

@@ -210,6 +210,10 @@ The sheet's XP, gold, damage, loot and spellbook, and the Treasury's supplies, c
 Claude Code status line (`statusline/statusline-command.sh`, linked as `~/.claude/dungeon-statusline.sh`),
 which needs `jq`.
 
+**On Windows**, install [Git for Windows](https://gitforwindows.org) and jq (`winget install Git.Git jqlang.jq`),
+then run the two commands above in **Git Bash**. `install.sh` copies the files instead of linking them, so run it again
+after each `git pull`; a copy that differs is moved to the backup folder first.
+
 `RECIPE.md` describes the whole layout for an agent to rebuild it from scratch, the way Herdr's gallery
 installs layouts.
 

@@ -2,21 +2,22 @@
 input=$(cat)
 
 # ── Extract fields ──────────────────────────────────────────────
-MODEL=$(echo "$input" | jq -r '.model.display_name')
-DIR=$(echo "$input" | jq -r '.workspace.current_dir')
-CWD=$(echo "$input" | jq -r '.cwd')
-COST=$(echo "$input" | jq -r '.cost.total_cost_usd // 0')
-PCT=$(echo "$input" | jq -r '.context_window.used_percentage // 0' | cut -d. -f1)
-DURATION_MS=$(echo "$input" | jq -r '.cost.total_duration_ms // 0')
-LINES_ADD=$(echo "$input" | jq -r '.cost.total_lines_added // 0')
-LINES_DEL=$(echo "$input" | jq -r '.cost.total_lines_removed // 0')
-FIVE_H=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
-FIVE_H_RESET=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
-WEEK=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
-WEEK_RESET=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
-VERSION=$(echo "$input" | jq -r '.version // empty')
-SESSION_NAME=$(echo "$input" | jq -r '.session_name // empty')
-WORKTREE=$(echo "$input" | jq -r '.worktree.name // empty')
+WINDOWS=""
+if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]]; then
+    WINDOWS=1
+    # A terminal opened before winget installed jq doesn't have it on PATH yet.
+    command -v jq >/dev/null || for d in "$(cygpath "$LOCALAPPDATA")"/Microsoft/WinGet/{Links,Packages/jqlang.jq_*}; do PATH="$PATH:$d"; done
+    jq() { command jq -b "$@"; } # -b: no CRLF
+fi
+# One jq call for every field: starting a process is slow on Windows. \u001f separates, as it keeps empty fields.
+IFS=$'\x1f' read -r MODEL DIR CWD COST PCT DURATION_MS LINES_ADD LINES_DEL FIVE_H FIVE_H_RESET WEEK WEEK_RESET \
+    SESSION_NAME WORKTREE SESSION_ID XP_LOG AGENT_NAME < <(printf '%s' "$input" | jq -r '[
+    .model.display_name, .workspace.current_dir, .cwd, (.cost.total_cost_usd // 0), (.context_window.used_percentage // 0 | floor),
+    (.cost.total_duration_ms // 0 | floor), (.cost.total_lines_added // 0), (.cost.total_lines_removed // 0),
+    .rate_limits.five_hour.used_percentage, .rate_limits.five_hour.resets_at, .rate_limits.seven_day.used_percentage, .rate_limits.seven_day.resets_at,
+    .session_name, .worktree.name, .session_id, .transcript_path, .agent.name
+    ] | map(. // "" | tostring | gsub("[\n\r\u001f]"; " ")) | join("\u001f")')
+[ -n "$WINDOWS" ] && DIR="${DIR//\\//}"
 
 # ── Colors ──────────────────────────────────────────────────────
 BOLD='\033[1m'
@@ -87,12 +88,17 @@ LINE1="${LINE1} ${DIM}│${RESET} ${CYAN}${TIME_FMT}${RESET}"
 
 # ── Herdr Dungeon: XP (context %) and level (compactions) for the tab cards, sheet and Treasury ──
 # Keyed by the Claude process id, which Herdr knows as the terminal's foreground pid.
-XP_PID=$PPID
-while [ "${XP_PID:-1}" -gt 1 ] && [ ! -f "$HOME/.claude/sessions/$XP_PID.json" ]; do
-    XP_PID=$(ps -o ppid= -p "$XP_PID" 2>/dev/null | tr -d ' ')
-done
+if [ -n "$WINDOWS" ]; then
+    # Git Bash can't see its Windows parents, so take the newest session file with this session's id.
+    XP_PID=$(cat "$HOME"/.claude/sessions/*.json 2>/dev/null | jq -rs --arg id "$SESSION_ID" \
+        'map(select(.sessionId == $id)) | max_by(.updatedAt // .startedAt // 0) | .pid // empty')
+else
+    XP_PID=$PPID
+    while [ "${XP_PID:-1}" -gt 1 ] && [ ! -f "$HOME/.claude/sessions/$XP_PID.json" ]; do
+        XP_PID=$(ps -o ppid= -p "$XP_PID" 2>/dev/null | tr -d ' ')
+    done
+fi
 if [ "${XP_PID:-1}" -gt 1 ]; then
-    XP_LOG=$(echo "$input" | jq -r '.transcript_path // empty')
     XP_N=0
     [ -f "$XP_LOG" ] && XP_N=$(grep -c '"subtype":"compact_boundary"' "$XP_LOG")
     # The session's name, only if a person gave it one: /rename (or --name) writes a custom-title record;
@@ -116,6 +122,8 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
     # Plus the character sheet on the active card: gold (cost), damage (lines),
     # torches (5h limit, back on a short rest), rations (weekly limit, back on a long rest), loot (git counts)
     # and the /rename name, XP_NAME (dungeon-tabs names the session's tab after it).
+    # Claude Code names the agent itself; the command line above is only the fallback.
+    [ -n "$AGENT_NAME" ] && XP_AGENT=$AGENT_NAME
     mkdir -p "$XP_DIR" && jq -cn --argjson pct "${PCT:-0}" --argjson compactions "${XP_N:-0}" --arg agent "$XP_AGENT" \
         --arg model "$MODEL" --argjson cost "${COST:-0}" --argjson add "${LINES_ADD:-0}" --argjson del "${LINES_DEL:-0}" \
         --arg slots "$FIVE_H" --arg rest "$FIVE_H_RESET" --arg dice "$WEEK" --arg longRest "$WEEK_RESET" --arg branch "$BRANCH" \

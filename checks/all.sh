@@ -17,3 +17,4 @@ node held-check.mjs | tail -1
 node panel-check.mjs | tail -1
 node edit-check.mjs | tail -1
 bash spell-check.sh
+bash statusline-check.sh

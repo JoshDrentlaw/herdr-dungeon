@@ -3,13 +3,18 @@
 # and the status line and the /recruit skill into ~/.claude, then names the status line in Claude Code's settings. Anything already there
 # that isn't our link is moved to a dated backup folder first (outside the mods folder, so Herdr never
 # loads a backup as a mod).
+# On Windows (run it in Git Bash) it copies instead, as symlinks there need admin rights: run it again after a git pull.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")" && pwd)"
 herdr="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 backup="$HOME/.local/share/herdr-dungeon/backup-$(date +%Y%m%d-%H%M%S)"
 
+windows=""; [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]] && windows=1
+
 link() { # link <repo path> <target>
   local src="$repo/$1" dst="$2"
+  # Herdr writes its typings into each mod, so they don't count as a difference.
+  if [[ -n "$windows" ]] && diff -rq -x '*.d.ts' "$src" "$dst" >/dev/null 2>&1; then echo "ok      $dst"; return; fi
   if [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]]; then echo "ok      $dst"; return; fi
   if [[ -e "$dst" || -L "$dst" ]]; then
     mkdir -p "$backup/$(dirname "$1")"
@@ -17,6 +22,7 @@ link() { # link <repo path> <target>
     echo "backup  $dst -> $backup/$1"
   fi
   mkdir -p "$(dirname "$dst")"
+  if [[ -n "$windows" ]]; then cp -R "$src" "$dst"; echo "copied  $dst"; return; fi
   ln -s "$src" "$dst"
   echo "linked  $dst"
 }
@@ -37,6 +43,11 @@ link skills/recruit "$HOME/.claude/skills/recruit"
 # Claude Code runs the status line only when its settings name it. Add it if there's none; never replace another.
 command -v jq >/dev/null || { echo "note    install jq: the status line needs it"; exit 0; }
 settings="$HOME/.claude/settings.json" want='bash ~/.claude/dungeon-statusline.sh'
+# On Windows a bare `bash` can be WSL's. Short (8.3) paths have no spaces, so this runs in any shell without quotes.
+if [[ -n "$windows" ]]; then
+  root="$(cygpath -ms /)"
+  want="${root%/}/bin/bash.exe $(cygpath -ms "$HOME")/.claude/dungeon-statusline.sh"
+fi
 have="$(jq -r '.statusLine.command // empty' "$settings" 2>/dev/null || true)"
 if [[ -z "$have" ]]; then
   [[ -f "$settings" ]] || echo '{}' > "$settings"
