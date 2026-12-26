@@ -1,0 +1,2 @@
+# Git for Windows checks out CRLF by default, which bash can't run.
+* text=auto eol=lf
