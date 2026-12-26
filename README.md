@@ -214,6 +214,13 @@ which needs `jq`.
 then run the two commands above in **Git Bash**. `install.sh` copies the files instead of linking them, so run it again
 after each `git pull`; a copy that differs is moved to the backup folder first.
 
+**On Windows with WSL** (Settings → Machines → This computer), run the two commands in **WSL**, with `jq` installed there.
+The app itself still runs on Windows, so `install.sh` copies its files to the Windows `~/.config/herdr-app`, and links the
+status line and `/recruit` in WSL. Run it again after each `git pull`.
+
+**To use both,** run `install.sh` once on each side. They share the app's files, and each side has its own status line and
+data, so you can switch between them in Settings. Keep both clones on the same version: the last one to install wins.
+
 `RECIPE.md` describes the whole layout for an agent to rebuild it from scratch, the way Herdr's gallery
 installs layouts.
 

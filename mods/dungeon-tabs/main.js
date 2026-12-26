@@ -122,7 +122,8 @@ export default class Tabs extends View {
       if (!fg?.pid) continue;
       // A session on another machine: its status line wrote the file there, under that machine's home.
       const on = remote(a.address) ? a.address.split("/")[0] : null;
-      const dir = on ? await this.remoteXpDir(on) : `${appHome()}/data/dungeon-tabs/xp`;
+      // With Herdr on Windows running its terminals in WSL, appHome() is on Windows but the status line writes in WSL's home.
+      const dir = on ? await this.remoteXpDir(on) : `${settings()?.wsl ? `${home()}/.config/herdr-app` : appHome()}/data/dungeon-tabs/xp`;
       const read = async pid => { try { return dir ? JSON.parse(await readTextFile(`${dir}/${pid}.json`, on ? { on } : undefined) ?? "null") : null; } catch { return null; } };
       let file = await read(fg.pid);
       // A wrapper script (worktree review) starts Claude as its child, so the foreground is the script.
