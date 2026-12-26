@@ -4,17 +4,29 @@
 # that isn't our link is moved to a dated backup folder first (outside the mods folder, so Herdr never
 # loads a backup as a mod).
 # On Windows (run it in Git Bash) it copies instead, as symlinks there need admin rights: run it again after a git pull.
+# In WSL with Herdr on Windows, the app's files are copied to its Windows folder, and Claude's are linked here in WSL.
+# Run it on both sides to use both: they share the app's files, and each has its own status line.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")" && pwd)"
-herdr="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 backup="$HOME/.local/share/herdr-dungeon/backup-$(date +%Y%m%d-%H%M%S)"
 
 windows=""; [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]] && windows=1
+herdr="${HERDR_APP_HOME:-}"
+if [[ -z "$herdr" ]]; then
+  herdr="$HOME/.config/herdr-app"
+  if command -v wslpath >/dev/null && command -v cmd.exe >/dev/null; then
+    win="$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null </dev/null | tr -d '\r')" || win=""
+    [[ -n "$win" ]] && win="$(wslpath -u "$win")/.config/herdr-app"
+    [[ -n "$win" && -d "$win" ]] && herdr="$win" && echo "note    WSL: installing the app's files for Herdr on Windows, in $win"
+  fi
+fi
+# Windows can't follow WSL's symlinks, so the app's files are copied there too.
+copy="$windows"; [[ -n "${win:-}" && "$herdr" == "${win:-}" || "$herdr" == /mnt/[a-z]/* ]] && copy=1
 
 link() { # link <repo path> <target>
   local src="$repo/$1" dst="$2"
-  # Herdr writes its typings into each mod, so they don't count as a difference.
-  if [[ -n "$windows" ]] && diff -rq -x '*.d.ts' "$src" "$dst" >/dev/null 2>&1; then echo "ok      $dst"; return; fi
+  # Herdr writes its typings and a jsconfig.json into each mod, so they don't count as a difference.
+  if [[ -n "$copy" ]] && diff -rq -x '*.d.ts' -x jsconfig.json "$src" "$dst" >/dev/null 2>&1; then echo "ok      $dst"; return; fi
   if [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]]; then echo "ok      $dst"; return; fi
   if [[ -e "$dst" || -L "$dst" ]]; then
     mkdir -p "$backup/$(dirname "$1")"
@@ -22,7 +34,7 @@ link() { # link <repo path> <target>
     echo "backup  $dst -> $backup/$1"
   fi
   mkdir -p "$(dirname "$dst")"
-  if [[ -n "$windows" ]]; then cp -R "$src" "$dst"; echo "copied  $dst"; return; fi
+  if [[ -n "$copy" ]]; then cp -R "$src" "$dst"; echo "copied  $dst"; return; fi
   ln -s "$src" "$dst"
   echo "linked  $dst"
 }
@@ -35,6 +47,7 @@ if [[ "$repo" != "$(cd "$herdr" 2>/dev/null && pwd)" ]]; then
   link themes/dungeon.json "$herdr/themes/dungeon.json"
   link backgrounds/stone2.png "$herdr/backgrounds/stone2.png"
 fi
+copy="$windows" # Claude Code's own files: in WSL they stay on the Linux side, where links work.
 # Its own file name, so an existing ~/.claude/statusline-command.sh is never touched.
 link statusline/statusline-command.sh "$HOME/.claude/dungeon-statusline.sh"
 # /recruit: turns a session you like into a Claude Code agent and bonds its hero to it.

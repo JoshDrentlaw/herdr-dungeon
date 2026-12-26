@@ -143,6 +143,8 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   (`"statusLine": {"type": "command", "command": "bash ~/.claude/dungeon-statusline.sh"}`) the sheet and
   gold stay empty and the supplies always read full. It needs `jq`. On Windows it runs in Git Bash; name that
   `bash.exe` by its full path, as a bare `bash` can be WSL's (`install.sh` does).
+  When Herdr on Windows runs its terminals in WSL, the mods stay on Windows but the status line runs, and writes its
+  data, in the WSL home: `dungeon-tabs` reads it from there when `settings().wsl` is set.
 - Herdr's live reload doesn't follow symlinks: copy files into place, or reload with `app.restart`.
 - A person's own menu rows come from `~/.config/herdr-app/dungeon.local.json` (gitignored; the format is at the
   top of `mods/dungeon-side/local.js`). It can also name the mod "+" opens. Without it the menus show only
