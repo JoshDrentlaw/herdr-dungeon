@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { crabOf } from "./party.js";
+import { DIE, crabOf, rolling } from "./party.js";
 import { agents, panes, props, run, theme, home, layoutOptions } from "herdr";
 
 
@@ -68,7 +68,8 @@ export default class Pane extends View {
     const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || title || p.program?.name || "terminal";
     // Dungeon: an agent pane shows its class crab (same roll as dungeon-side/agents.js), 1:1 pixels.
     const agent = agents().find(a => a.pane === pane);
-    const pic = agent ? image(crabOf(agent.address)).size(20).flex_none()
+    const pic = agent && rolling(agent.address) ? svg(DIE).size(16).flex_none().text_color(t.accent).spin(700)
+      : agent ? image(crabOf(agent.address)).size(20).flex_none()
       : icon(p.program, 14, p.focused ? t.foreground : t.dim);
     const st = p.status;
     return h_flex()

@@ -5,7 +5,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, appHome, exec, terminals, panes, spaces, shared, setShared, home, notify, run, theme, layoutOptions } from "herdr";
-import { CLASS_COLORS, classOf, raceOf, nameOf, roleOf, coins } from "./party.js";
+import { CLASS_COLORS, classOf, raceOf, nameOf, roleOf, coins, rolling, reel, DIE } from "./party.js";
 import { heldCase } from "./held.js";
 import { portraitOf, layerPath, SIZE, SCALE } from "./portrait.js";
 
@@ -111,8 +111,11 @@ export default class Sheet extends View {
       .child(h_flex().gap(5).items_center().map(T(13)).children(values));
     const word = (s, color) => div().flex_none().text_color(color).child(s);
 
-    const layers = cls && portraitOf(agent.address);
-    const portrait = layers ? div().relative().size(SIZE).children(layers.map(l => image(layerPath(l.file)).size(SIZE).absolute().left(0).top(l.dy * SCALE)))
+    // Its hero is still rolling: a big die, with names, races and classes flicking past.
+    const dice = Boolean(agent) && rolling(agent.address);
+    const layers = cls && !dice && portraitOf(agent.address);
+    const portrait = dice ? svg(DIE).size(SIZE / 2).text_color(t.accent).spin(700)
+      : layers ? div().relative().size(SIZE).children(layers.map(l => image(layerPath(l.file)).size(SIZE).absolute().left(0).top(l.dy * SCALE)))
       : lead?.program?.icon ? (lead.program.tint ? svg(lead.program.icon).size(48).text_color(t.muted) : image(lead.program.icon).size(48)) : null;
     const slot = div().id("sheet-portrait").size(SIZE + 12).flex_none().flex().items_center().justify_center()
       .border(3).border_color(status === "idle" ? t.border : tone).bg(t.canvas)
@@ -124,13 +127,18 @@ export default class Sheet extends View {
         .child(h_flex().gap(10).items_start()
           .child(slot)
           .child(v_flex().flex_1().min_w(0).gap(4)
-            .when(Boolean(cls), el => el.child(div().map(T(18)).text_color(t[CLASS_COLORS[cls]]).child(nameOf(agent.address))))
-            .child(h_flex().gap(5).items_center().map(T(12.5))
+            .when(dice, el => el
+              .child(div().map(T(18)).text_color(t.accent).frames(reel(agent.address), 90))
+              .child(h_flex().gap(5).map(T(12.5)).text_color(t.muted)
+                .child(div().flex_none().frames(reel(agent.address, "race"), 110)).child(div().flex_none().frames(reel(agent.address, "class"), 130)))
+              .child(div().map(T(12.5)).text_color(t.dim).child("Rolling this terminal's hero…")))
+            .when(Boolean(cls) && !dice, el => el.child(div().map(T(18)).text_color(t[CLASS_COLORS[cls]]).child(nameOf(agent.address))))
+            .when(!dice, el => el.child(h_flex().gap(5).items_center().map(T(12.5))
               .when(level !== null, el => el.child(word(`Lv ${level}`, t.foreground)))
               .when(Boolean(race), el => el.child(word(race, t.accent)))
-              .child(div().min_w(0).truncate().text_color(cls ? t[CLASS_COLORS[cls]] : t.muted).child(cls === "Cleric" ? "Cleric of Knowledge" : cls ?? lead?.program?.name ?? "Terminal")))
+              .child(div().min_w(0).truncate().text_color(cls ? t[CLASS_COLORS[cls]] : t.muted).child(cls === "Cleric" ? "Cleric of Knowledge" : cls ?? lead?.program?.name ?? "Terminal"))))
             // A bonded hero is a role: every `claude --agent <role>` session wears it.
-            .when(Boolean(role), el => el.child(div().map(T(11.5)).text_color(t.muted).child(`Role · --agent ${role}`)))
+            .when(Boolean(role) && !dice, el => el.child(div().map(T(11.5)).text_color(t.muted).child(`Role · --agent ${role}`)))
             .when(Boolean(agent), el => el.child(h_flex().gap(5).items_center().map(T(11.5))
               .child(word(STATUS_WORD[status] ?? status, status === "idle" ? t.dim : tone))
               .when(Boolean(agent.since), el => el.child(word(`· ⧗ ${age(Date.now() - agent.since)}`, t.dim)))))

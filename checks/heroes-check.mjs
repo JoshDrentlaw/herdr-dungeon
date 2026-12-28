@@ -115,6 +115,32 @@ const cases = [
       ["a session here that is new to this window takes its label's hero", r.worn.t3.id === "hf1"],
     ];
   })(),
+  // The rolling die: a new session never shows a stand-in, and its die lands once, on its own hero.
+  ...(() => {
+    const zook = { cls: "Bard", race: "Gnome", name: "Zook", seed: "z" };
+    const heroes = { since: 0, roster: { z: zook }, worn: { t1: { id: "z", born: 1 }, t4: { id: "z", born: 1 } } };
+    const at = (rolls, fn) => { S["dungeon.rolling"] = rolls; try { return under(heroes, fn); } finally { delete S["dungeon.rolling"]; } };
+    const before = { ...heroes, worn: { t1: heroes.worn.t1 } };
+    // t1 already had its hero, t4 just got one (first seen at 900), t5 came with a label, t6 couldn't be read, t7 is still to come.
+    const after = { ...heroes, worn: { ...heroes.worn, t5: { id: "z", born: 1 } } };
+    const r = m.rolls({ t8: 950, t9: 950 }, before, { ...after, worn: { ...after.worn, t8: { id: "z", born: 1 } } },
+      { t1: true, t4: true, t5: true, t6: false, t7: true }, { t4: 900 }, { t5: zook }, 1000);
+    return [
+      ["die: a session with no hero is rolling", at({}, () => m.rolling("t2") && !m.rolling("t1"))],
+      ["die: shows in place of the crab", at({}, () => m.crabOf("t2") === m.DIE && m.crabOf("t1") !== m.DIE)],
+      ["die: stays up a moment when the hero is ready", at({ t1: 1000 }, () => m.rolling("t1", 1000 + m.ROLL_MS - 1))],
+      ["die: lands when that moment is over", at({ t1: 1000 }, () => !m.rolling("t1", 1000 + m.ROLL_MS))],
+      ["die: a terminal that couldn't be read doesn't roll forever", at({ t2: 0 }, () => !m.rolling("t2"))],
+      ["die: nothing rolls before heroes are kept", under(undefined, () => !m.rolling("t2"))],
+      ["die: the reel is the same on every redraw", m.reel("t2").length === 12 && m.reel("t2").join() === m.reel("t2").join() && m.reel("t2", "class").every(c => m.PARTY.includes(c))],
+      ["rolls: a new hero's die counts from when its session showed up", r.t4 === 900],
+      ["rolls: a session that had a hero doesn't roll again", !("t1" in r)],
+      ["rolls: a hero from another window lands at once", !("t5" in r)],
+      ["rolls: an unreadable terminal gives up, a readable one doesn't", r.t6 === 0 && !("t7" in r)],
+      ["rolls: a die still up stays, an ended session's goes", r.t8 === 950 && !("t9" in r)],
+      ["rolls: the first scan ever rolls nobody", Object.keys(m.rolls({}, null, after, { t1: true }, {}, {}, 1000)).length === 0],
+    ];
+  })(),
 ];
 const bad = cases.filter(([, ok]) => !ok);
 for (const [name] of bad) console.log(`FAIL ${name}`);

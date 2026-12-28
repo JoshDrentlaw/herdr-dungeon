@@ -9,7 +9,7 @@ import { shared } from "herdr";
 // hero to a Claude Code agent (`claude --agent morg`): every session started as that agent wears it, several
 // at once (Morg, Morg II…), so the hero is a role. House is the built-in bond: `--agent house` sessions are
 // House the Human Cleric. Until a session wears a hero (and in the checks) it shows the old roll from its
-// terminal address.
+// terminal address; a new session shows a rolling die instead (rolling, below).
 export const PARTY = ["Wizard", "Artificer", "Fighter", "Rogue", "Sorcerer", "Ranger", "Barbarian", "Druid", "Warlock", "Monk", "Paladin", "Bard"];
 // Each class's color, a theme ANSI slot so it follows the theme.
 export const CLASS_COLORS = {
@@ -161,8 +161,35 @@ export const FOLLOWERS = { Wizard: "apprentice", Artificer: "construct", Fighter
   Sorcerer: "familiar", Ranger: "hound", Barbarian: "packmate", Druid: "beast", Warlock: "imp", Monk: "novice",
   Paladin: "squire", Bard: "understudy", Cleric: "acolyte" };
 export const followerOf = leader => FOLLOWERS[classOf(leader)] ?? "follower";
-// The dressed crab for a session, with its race's trait (horns, ears, wings, shorter).
+// A new session shows a rolling d20 until its hero lands, never a stand-in that turns into someone else.
+// Shared "dungeon.rolling" = {address: when its roll began, or 0 when the scan couldn't read its terminal, which
+// falls back to the old roll from the address}. The die stays up ROLL_MS even when the hero is ready sooner;
+// dungeon-tabs (tend) starts the scan and clears landed rolls.
+export const ROLL_MS = 2000;
+export const DIE = "mods/dungeon-side/dice/d20.svg";
+export const rolling = (address, now = Date.now()) => {
+  const h = shared("dungeon.heroes"), at = shared("dungeon.rolling")?.[address];
+  if (!h || at === 0) return false;
+  return !h.worn?.[address] || (at !== undefined && now - at < ROLL_MS);
+};
+// Names, races and classes to flick past while the die rolls. Fixed per address, so a redraw doesn't restart them.
+export const reel = (address, what = "name") => Array.from({ length: 12 }, (_, i) => {
+  const n = hash(`${address}#reel`) + i * 7, race = RACES[n % RACES.length];
+  return what === "race" ? race : what === "class" ? PARTY[n % PARTY.length] : NAMES[race][n % NAMES[race].length];
+});
+// "dungeon.rolling" after a scan: `scanned` is address -> whether its terminal could be read, `seen` is
+// address -> when it first showed up. A label's hero (looks) was rolled in another window, so it lands at once.
+export const rolls = (was, before, after, scanned, seen, looks, now = Date.now()) => {
+  const out = Object.fromEntries(Object.entries(was ?? {}).filter(([a, at]) => at && now - at < ROLL_MS && after.worn[a]));
+  for (const [a, ok] of Object.entries(scanned)) {
+    if (!after.worn[a]) { if (!ok) out[a] = 0; }
+    else if (before && !before.worn?.[a] && !looks[a]) out[a] = seen[a] ?? now;
+  }
+  return out;
+};
+// The dressed crab for a session (the die while its hero rolls), with its race's trait (horns, ears, wings, shorter).
 export const crabOf = address => {
+  if (rolling(address)) return DIE;
   const race = raceOf(address);
   return `mods/dungeon-side/crabs/${classOf(address).toLowerCase()}${race === "Human" ? "" : "-" + race.toLowerCase()}.svg`;
 };

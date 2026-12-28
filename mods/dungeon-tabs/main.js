@@ -1,7 +1,7 @@
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, home, appHome, hc, exec, readTextFile, spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
-import { CLASS_COLORS, bond, classOf, nameOf, crabOf, settle, lookLabel, heroFromLook, remote } from "./party.js";
+import { CLASS_COLORS, bond, classOf, nameOf, crabOf, settle, lookLabel, heroFromLook, remote, rolling, rolls, reel, ROLL_MS, DIE } from "./party.js";
 import { WIDE, needsYou, wideWidth } from "./panel.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
@@ -115,24 +115,27 @@ export default class Tabs extends View {
     // Each agent's terminal carries its hero's name as dungeon.hero, so agents can tell who is who:
     // `hc get <t>` shows it (a leader asked to dismiss "Ellywick" finds the right helper).
     // The whole hero rides along as dungeon.look, so a Herdr window on another computer shows the same one.
-    const labelled = {}, looks = {};
+    const labelled = {}, looks = {}, scanned = {};
     for (const a of agents()) {
       let fg = null, born = null;
       try { const t = JSON.parse((await hc(["get", a.address, "--json"]))?.stdout ?? ""); fg = t.foreground; born = t.created_ms; labelled[a.address] = [t.labels?.["dungeon.hero"] ?? "", t.labels?.["dungeon.look"] ?? ""]; const l = heroFromLook(t.labels?.["dungeon.look"]); if (l) looks[a.address] = l; if (/^[A-Za-z0-9_-]+$/.test(t.labels?.["dungeon.bond"] ?? "")) asks[a.address] = t.labels["dungeon.bond"]; } catch {}
+      scanned[a.address] = born != null;
       if (!fg?.pid) continue;
       // A session on another machine: its status line wrote the file there, under that machine's home.
       const on = remote(a.address) ? a.address.split("/")[0] : null;
       // With Herdr on Windows running its terminals in WSL, appHome() is on Windows but the status line writes in WSL's home.
       const dir = on ? await this.remoteXpDir(on) : `${settings()?.wsl ? `${home()}/.config/herdr-app` : appHome()}/data/dungeon-tabs/xp`;
       const read = async pid => { try { return dir ? JSON.parse(await readTextFile(`${dir}/${pid}.json`, on ? { on } : undefined) ?? "null") : null; } catch { return null; } };
-      let file = await read(fg.pid);
+      let file = await read(fg.pid), started = null;
       // A wrapper script (worktree review) starts Claude as its child, so the foreground is the script.
       if (!file) {
         const kids = (await hc(["exec", ...(on ? ["--on", on] : []), "pgrep", "-P", String(fg.pid)]).catch(() => null))?.stdout?.split(/\s+/).filter(Boolean) ?? [];
         for (const kid of kids) if ((file = await read(kid))) break;
+        // Its status line hasn't written yet: the child's command line says which agent it is, before a hero rolls.
+        if (!file && kids.length) started = (await hc(["exec", ...(on ? ["--on", on] : []), "ps", "-o", "args=", "-p", kids.join(",")]).catch(() => null))?.stdout;
       }
       if (file) xp[a.address] = file;
-      const agent = AGENT.exec((fg.argv ?? []).join(" "))?.[1] || file?.agent;
+      const agent = AGENT.exec((fg.argv ?? []).join(" "))?.[1] || file?.agent || AGENT.exec(started ?? "")?.[1];
       if (agent) agentOf[a.address] = agent;
       if (born != null) borns[a.address] = born;
     }
@@ -140,6 +143,9 @@ export default class Tabs extends View {
     let heroes = settle(saved, new Set(terminals().filter(t => t.state === "live").map(t => t.address)), borns, agentOf,
       Object.fromEntries(terminals().filter(t => t.parent).map(t => [t.address, t.parent])), Date.now(), looks);
     for (const [address, agent] of Object.entries(asks)) if (heroes.worn[address]) heroes = bond(heroes, heroes.worn[address].id, agent);
+    // Rolls first: a hero must not show before its die has landed.
+    const was = shared("dungeon.rolling") ?? {}, now = rolls(was, saved, heroes, scanned, Object.fromEntries(this.seen ?? []), looks);
+    if (!checking() && JSON.stringify(now) !== JSON.stringify(was)) setShared("dungeon.rolling", now);
     if (!checking() && JSON.stringify(heroes) !== JSON.stringify(saved)) setShared("dungeon.heroes", heroes);
     if (!checking()) for (const address of Object.keys(asks)) hc(["label", address, "dungeon.bond="]).catch(() => {});
     // This window writes the labels of its own machine's sessions, and of another machine's only while they have
@@ -164,6 +170,24 @@ export default class Tabs extends View {
       if (!checking()) run("tab.rename", { id: tab, name });
     }
     if (renamed && !checking()) setShared("dungeon.named", named);
+  }
+
+  // A session with no hero yet: scan now instead of on the next tick, so its die lands within seconds. And
+  // once a die has been up long enough, clear it, which redraws every mod showing it.
+  tend(cx) {
+    if (checking()) return;
+    const heroes = shared("dungeon.heroes"), list = agents(), live = new Set(list.map(a => a.address));
+    this.seen ??= new Map();
+    for (const address of this.seen.keys()) if (!live.has(address)) this.seen.delete(address);
+    const fresh = heroes ? list.filter(a => !heroes.worn?.[a.address] && !this.seen.has(a.address)) : [];
+    for (const a of fresh) this.seen.set(a.address, Date.now());
+    if (fresh.length) cx.timer.after(0, cx => cx.spawn(async cx => this.scout(cx)));
+    const up = Object.values(shared("dungeon.rolling") ?? {}).filter(Boolean);
+    if (up.length && !this.landing) this.landing = cx.timer.after(Math.max(50, Math.min(...up) + ROLL_MS - Date.now() + 20), cx => {
+      this.landing = null;
+      setShared("dungeon.rolling", Object.fromEntries(Object.entries(shared("dungeon.rolling") ?? {}).filter(([, at]) => !at || Date.now() - at < ROLL_MS)));
+      cx.notify();
+    });
   }
 
   // Where another machine's status line writes its XP files (statusline-command.sh: $HOME/.config/herdr-app), asked once per machine.
@@ -357,6 +381,7 @@ export default class Tabs extends View {
   render(cx) {
     const t = theme();
     if (this.menu) return this.renderMenu(t);
+    this.tend(cx);
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);
@@ -417,6 +442,7 @@ export default class Tabs extends View {
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
       const agent = lead && agents().find(a => a.pane === lead.pane);
+      const dice = agent && rolling(agent.address);
       const cls = agent && classOf(agent.address);
       // Dungeon: an inventory card. A framed item slot holds the portrait; the frame takes the
       // status color the way a game colors item rarity. Then name, class · status, time, XP bar.
@@ -425,7 +451,8 @@ export default class Tabs extends View {
       const tone = status === "watching" ? t.ansi6 : t[status] ?? t.border;
       const frame = status === "idle" ? t.border : tone;
       const small = L() * 10, big = L() * 12.5;
-      const portrait = cls ? image(crabOf(agent.address)).size(40)
+      const portrait = dice ? svg(DIE).size(32).text_color(t.accent).spin(700)
+        : cls ? image(crabOf(agent.address)).size(40)
         : program?.icon ? (program.tint ? svg(program.icon).size(24).text_color(ink) : image(program.icon).size(24)) : null;
       // XP = context used; level = compactions + 1, shown before the class name.
       const xp = agent && this.xp?.[agent.address];
@@ -440,10 +467,11 @@ export default class Tabs extends View {
         .when(pct > 0, el => el.child(div().h_full().w(Math.max(1, Math.round((CARD_TEXT - 4) * pct / 100))).bg(t.ansi10)));
       const facts = h_flex().gap(5).items_center().text_size(small).line_height(`${Math.round(small * 1.1)}px`)
         .when(level !== null, el => el.child(div().flex_none().text_color(t.foreground).child(`Lv ${level}`)))
-        .child(div().min_w(0).truncate().text_color(cls ? t[CLASS_COLORS[cls]] : t.muted)
-          .child(cls ? nameOf(agent.address) : ([folder(lead?.cwd), lead?.branch].filter(Boolean).join(" · ") || program?.name || "Terminal")))
+        .when(dice, el => el.child(div().flex_none().w(70).truncate().text_color(t.accent).frames(reel(agent.address), 90)))
+        .when(!dice, el => el.child(div().min_w(0).truncate().text_color(cls ? t[CLASS_COLORS[cls]] : t.muted)
+          .child(cls ? nameOf(agent.address) : ([folder(lead?.cwd), lead?.branch].filter(Boolean).join(" · ") || program?.name || "Terminal"))))
         .when(Boolean(agent), el => el.child(div().flex_none().text_color(t.dim).child("·"))
-          .child(div().flex_none().text_color(status === "idle" ? t.dim : tone).child(STATUS_WORD[status] ?? status)))
+          .child(div().flex_none().text_color(status === "idle" ? t.dim : tone).child(dice ? "Rolling…" : STATUS_WORD[status] ?? status)))
         .child(div().flex_1())
         .when(Boolean(agent?.since), el => el.child(div().flex_none().text_color(t.dim).child(`⧗ ${age(Date.now() - agent.since)}`)));
       const text = v_flex().w(CARD_TEXT).min_w(0).gap(3)

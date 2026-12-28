@@ -68,7 +68,9 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   seed for the portrait's extras) and wears it; the roster lives in shared state as `dungeon.heroes`
   (`roster` by id, `worn` by terminal address with the terminal's `created_ms`, so a reused address
   never inherits a hero). Heroes outlive their sessions. Until `dungeon-tabs` has handed a session its
-  hero (within 10 s), it shows a stand-in rolled from its address.
+  hero, it shows a spinning d20 (`dice/d20.svg`, at least 2 s) with
+  names flicking past, never a stand-in. dungeon-tabs `tend` scans as soon as a session with no hero shows up; shared
+  `dungeon.rolling` holds when each roll began (0: its terminal couldn't be read, so it falls back to a roll from its address).
 - **Become…**: right-clicking a party row opens a popup (360×320) with *Roll a new hero*, then, below a
   divider, every hero no session is wearing, then, below another, every hero other sessions wear, marked
   *trade · `<their space>`*. All by name, each with its class icon in its class color. Choosing a free one

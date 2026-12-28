@@ -208,7 +208,10 @@ export class SidebarMenu {
     const ps = panes(), sp = spaces();
     const where = by => { const tab = ps.find(p => p.terminal === by)?.tab; return sp.find(s => s.tabs?.some(x => x.id === tab))?.name ?? by; };
     return [
-      { label: "Roll a new hero", icon: "plus", action: () => put(rollHero(shared("dungeon.heroes")?.roster)) },
+      { label: "Roll a new hero", icon: "plus", action: () => {
+        setShared("dungeon.rolling", { ...shared("dungeon.rolling"), [address]: Date.now() });
+        put(rollHero(shared("dungeon.heroes")?.roster));
+      } },
       ...otherHeroes(heroes, address).map((h, i, all) => ({
         label: `${h.name} the ${h.race} ${h.cls}`, separated: i === 0 || (h.by && !all[i - 1].by), action: () => put(h),
         hint: h.by ? `trade · ${where(h.by)}` : "",

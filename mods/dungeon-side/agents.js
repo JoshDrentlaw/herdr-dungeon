@@ -2,7 +2,7 @@ import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, openOverlay, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
 import { L } from "./sidebar.js";
-import { CLASS_COLORS, classOf, raceOf, nameOf, followerOf } from "./party.js";
+import { CLASS_COLORS, classOf, raceOf, nameOf, followerOf, rolling, reel, DIE } from "./party.js";
 import { questsFor } from "./quests.js";
 
 // Dungeon: "watching" is ours, not Herdr's: Claude Code reports working while it only waits on a
@@ -66,6 +66,7 @@ export const peekAt = (address, look) => openOverlay({ kind: "dialog", width: 0.
 
 // `dim`: idle and unfocused, drawn muted instead of in the class color.
 const classIcon = (address, size, t, dim = false) => {
+  if (rolling(address)) return svg(DIE).size(size).flex_none().text_color(t.accent).spin(700);
   const cls = classOf(address);
   return svg(`mods/dungeon-side/classes/${cls.toLowerCase()}.svg`).size(size).flex_none()
     .text_color(dim ? t.muted : t[CLASS_COLORS[cls]] ?? t.foreground);
@@ -223,6 +224,8 @@ export class AgentList {
     const resting = a.status === "idle" && !a.focused;
     // 24 px = the 12 px pixel art at exactly 2x, so it stays crisp; it spans both lines.
     const pic = classIcon(a.address, 24, t, resting);
+    // Its hero is still rolling: names flick past where its own will be.
+    const dice = rolling(a.address);
     const full = byPriority || a.pinned;
     // Line 2: the session's own title, under the space name. In the combined sidebar the realm row above
     // already says where, so line 1 is the name alone and line 2 the title.
@@ -230,7 +233,8 @@ export class AgentList {
     const sub = full ? detail : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
     const line1 = h_flex().min_w(0).items_center().gap(6)
-      .child(div().flex_none().text_size(L() *12.5).text_color(resting ? t.muted : t[CLASS_COLORS[classOf(a.address)]] ?? t.foreground).child(nameOf(a.address)))
+      .when(dice, el => el.child(div().flex_none().text_size(L() *12.5).text_color(t.accent).frames(reel(a.address), 90)))
+      .when(!dice, el => el.child(div().flex_none().text_size(L() *12.5).text_color(resting ? t.muted : t[CLASS_COLORS[classOf(a.address)]] ?? t.foreground).child(nameOf(a.address))))
       .child(div().flex_1().min_w(0).truncate().text_size(L() *12.5).line_height(`${Math.round(L() * 12.5 * 1.1)}px`)
         .text_color(resting ? t.muted : t.foreground).child(title))
       .when(Boolean(machine), el => el.child(div().text_size(L() *10).text_color(t.dim).child(machine)))
@@ -243,12 +247,12 @@ export class AgentList {
         .when(folded, btn => btn.child(String(members.length)))))
       .child(mark(t, a.status, byPriority));
     const line2 = h_flex().min_w(0).items_center().gap(6).text_size(L() *11).line_height(`${Math.round(L() * 11 * 1.1)}px`).text_color(t.dim)
-      .child(div().flex_1().min_w(0).truncate().child(sub ?? ""))
+      .child(div().flex_1().min_w(0).truncate().child(dice ? "Rolling this terminal's hero…" : sub ?? ""))
       .child(div().flex_none().child(duration));
     return h_flex().id(`agent-${a.address}`).py(5).px(8).gap(9).rounded(7).flex_none().items_center()
       .when(a.focused, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).cursor_pointer()
-      .tooltip([`${nameOf(a.address)} the ${raceOf(a.address)} ${classOf(a.address)}`, a.space_name, detail, machine, a.waitingOn].filter(Boolean).join(" · "))
+      .tooltip([dice ? "Rolling a hero" : `${nameOf(a.address)} the ${raceOf(a.address)} ${classOf(a.address)}`, a.space_name, detail, machine, a.waitingOn].filter(Boolean).join(" · "))
       .on_hover((over, cx) => {
         if (over) this.hovered = a.address;
         else if (this.hovered === a.address) this.hovered = null;
@@ -266,10 +270,11 @@ export class AgentList {
   // class color, and the realm it works in.
   subRow(t, parent, { terminal: k, status, lines, root }, shown, listed, byPriority) {
     const follower = followerOf(root), lead = CLASS_COLORS[classOf(root)];
-    const hero = Boolean(shared("dungeon.heroes")?.worn?.[k.address]);
+    const dice = listed.has(k.address) && rolling(k.address);
+    const hero = !dice && Boolean(shared("dungeon.heroes")?.worn?.[k.address]);
     const color = hero ? CLASS_COLORS[classOf(k.address)] : lead;
     const icon = `mods/dungeon-side/followers/${follower}.svg`;
-    const pic = image(icon).size(12).flex_none();
+    const pic = dice ? svg(DIE).size(12).flex_none().text_color(t.accent).spin(700) : image(icon).size(12).flex_none();
     const name = (hero && nameOf(k.address)) || k.name || k.template || k.program?.name || k.address;
     // Its realm, when it works in a space other than its leader's.
     const spaceOf = address => { const tab = panes().find(p => p.terminal === address)?.tab; return tab && spaces().find(s => s.tabs.some(c => c.id === tab)); };
@@ -286,7 +291,8 @@ export class AgentList {
         .when(line === "└" || line === "├", el => el.border_b(1.5).rounded_bl(6))))
       .child(div().mr(8).child(pic))
       .child(div().flex_none().mr(6).text_color(t[lead] ?? t.dim).child(follower))
-      .child(div().flex_none().mr(6).truncate().text_color(hero ? t[color] ?? t.foreground : k.address === shown ? t.foreground : t.muted).child(name))
+      .child(div().flex_none().mr(6).truncate().text_color(hero ? t[color] ?? t.foreground : dice ? t.accent : k.address === shown ? t.foreground : t.muted)
+        .map(el => dice ? el.frames(reel(k.address), 90) : el.child(name)))
       .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(realm ?? ""))
       .child(mark(t, status, byPriority));
   }

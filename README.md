@@ -12,7 +12,7 @@ than "the third Claude tab", and the game words make the state of a dozen sessio
 
 ### A party that rolls itself
 
-Each new session rolls a **hero** at random: a **class**, a **race** and a **name**. Heroes are kept on a
+Each new session rolls a **hero** at random: a **class**, a **race** and a **name**, behind a tumbling d20. Heroes are kept on a
 roster, so a session keeps its character through moves, restarts and `cd`, and a hero outlives the
 session that rolled it. Right-click a party member and choose from **Become…** to have that session put on
 any hero on the roster (or roll a new one). A free hero is simply put on, and the old one goes back on the
