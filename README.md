@@ -107,8 +107,8 @@ leader, wearing its own sprite and the name its leader's class gives it. A Cleri
 and go are **summons**, and they show up in the spellbook instead.
 
 A follower that is a full session of its own wears its own hero, rolled in its leader's class (a
-Rogue's helpers are Rogues; race and name still roll): its row shows that hero's icon and name,
-and the realm it works in. Click a follower without a pane to peek at it. The peek's **Keep as tab** puts
+Rogue's helpers are Rogues; race and name still roll): its row shows that hero's name, in its
+class color, and the realm it works in. Click a follower without a pane to peek at it. The peek's **Keep as tab** puts
 it beside its leader, and **Keep in `<realm>`** (or **Own realm**) puts it in the space for its own folder.
 Either way it stays under its leader in the party. Right-click a follower to go to or peek at it, keep it,
 or dismiss it (a second click confirms). Each session's terminal carries its hero's name as the `dungeon.hero`

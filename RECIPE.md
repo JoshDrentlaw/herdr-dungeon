@@ -36,9 +36,9 @@ the sidebar, tabs and pane headers scale with the Label size option instead.
    first stdout line, asked every 10 min per id from a 60 s sidebar timer, shared as `dungeon.quests`),
    else the branch's words after its key; never the session's label. Examples in `quests/` (jira, github).
    Each row: the character's sprite in its class color, "Name the Race Class", and a cast bar. Helper
-   agents nest under their leader as **followers** with a follower icon and a word from the leader's
+   agents nest under their leader as **followers** with a full-color follower icon and a word from the leader's
    class (a Wizard's apprentice, a Cleric's acolyte, a Warlock's imp). A follower rolls its leader's class (party.js settle gets `parents`). A follower wearing a hero of its
-   own shows that hero's class icon, name and color, plus its realm when that isn't its leader's.
+   own keeps the follower icon and shows that hero's name in its class color, plus its realm when that isn't its leader's.
    Clicking a paneless follower opens a dialog (half width, 80% tall): the `dungeon-peek` bar (40px)
    over its terminal, with Keep as tab (`terminal.keep` in the leader's space) and Keep in `<realm>` /
    Own realm (the move: park, then `herdr.space` labels for the space whose folder is its cwd, or a new one).
