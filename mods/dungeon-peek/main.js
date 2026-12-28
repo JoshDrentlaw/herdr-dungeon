@@ -4,7 +4,7 @@
 // party still shows it under its leader.
 // Props: { terminal, name, color, icon, leader, overlay }: name/color/icon as the party row draws it.
 
-import { View, div, svg } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, closeOverlay, layoutOptions, panes, props, run, spaces, terminals, theme } from "herdr";
 import { moveTerminal } from "./move.js";
@@ -32,7 +32,7 @@ export default class Peek extends View {
     const own = !terminal?.includes("/") && realm?.id !== home?.id;
     const done = () => closeOverlay(overlay);
     return h_flex().size_full().px(12).gap(10).items_center().bg(t.chrome).border_b(1).border_color(t.border)
-      .when(Boolean(icon), el => el.child(svg(icon).size(16).flex_none().text_color(t[color] ?? t.foreground)))
+      .when(Boolean(icon), el => el.child(icon.includes("/followers/") ? image(icon).size(16).flex_none() : svg(icon).size(16).flex_none().text_color(t[color] ?? t.foreground)))
       .child(div().map(T(18)).truncate().text_color(t[color] ?? t.foreground).child(name ?? terminal ?? ""))
       .when(Boolean(st), el => el.child(div().map(T(16)).flex_none().text_color(t[st] ?? t.dim).child(WORDS[st] ?? st)))
       .when(Boolean(leader), el => el.child(div().map(T(16)).truncate().text_color(t.dim).child(leader)))

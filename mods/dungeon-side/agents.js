@@ -1,4 +1,4 @@
-import { div, svg } from "gpui-kit";
+import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, openOverlay, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
 import { L } from "./sidebar.js";
@@ -261,7 +261,7 @@ export class AgentList {
       .child(v_flex().flex_1().min_w(0).gap(1).child(line1).child(line2));
   }
 
-  // A follower wears its own icon in its leader's class color and is called by its leader's word for it ("acolyte").
+  // A follower wears its own icon and is called, in its leader's class color, by its leader's word for it ("acolyte").
   // A follower that is a session of its own (it wears a hero) shows that hero's class icon, name and color,
   // and the realm it works in, as a party row does.
   subRow(t, parent, { terminal: k, status, lines, root }, shown, listed, byPriority) {
@@ -269,7 +269,9 @@ export class AgentList {
     const hero = Boolean(shared("dungeon.heroes")?.worn?.[k.address]);
     const color = hero ? CLASS_COLORS[classOf(k.address)] : lead;
     const icon = hero ? `mods/dungeon-side/classes/${classOf(k.address).toLowerCase()}.svg` : `mods/dungeon-side/followers/${follower}.svg`;
-    const pic = svg(icon).size(12).flex_none().text_color(k.address !== shown && !hero ? t.muted : t[color] ?? t.foreground);
+    // Follower art is in full color; class icons take the hero's color.
+    const pic = hero ? svg(icon).size(12).flex_none().text_color(t[color] ?? t.foreground)
+      : image(icon).size(12).flex_none();
     const name = (hero && nameOf(k.address)) || k.name || k.template || k.program?.name || k.address;
     // Its realm, when it works in a space other than its leader's.
     const spaceOf = address => { const tab = panes().find(p => p.terminal === address)?.tab; return tab && spaces().find(s => s.tabs.some(c => c.id === tab)); };
