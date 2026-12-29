@@ -140,12 +140,12 @@ visit, the verdict and the full report. The healer is the hero bonded to your re
 The four rooms are one ward, with each PR a patient in bed. A room lights up when someone is in it, the altar's candles
 flare during a review, a patient who needs you waves, and an approved one wears a halo. Hover a bed for its title.
 
-An orange square marks what's new since you last clicked it. If your hook supports it, you can also follow a review
+A PR with news since you last clicked it lights up: an orange name tag on its bed, or an orange square in the list of the departed. If your hook supports it, you can also follow a review
 **Live**, or **Take over** its session: the automation leaves that PR alone while you talk to your healer yourself.
 **Hand back** on the character sheet closes the session and lets the automation go on. The one in the Temple only
 works once you've closed the session, so you can't end one by accident.
 
-The **Temple** button beside Sheet, with a red count of the cases that need you, appears once there's a **temple hook**: an executable
+The **Temple** button beside Sheet, with a `!` while there's a PR you haven't clicked yet and a red count of the cases that need you, appears once there's a **temple hook**: an executable
 `~/.config/herdr-app/temple` that prints the cases as JSON. The format is at the top of
 `mods/dungeon-temple/temple.js`. The theme never talks to your git host itself. Restart Herdr after adding the hook.
 

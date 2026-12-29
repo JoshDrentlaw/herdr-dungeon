@@ -2,7 +2,7 @@ import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, home, appHome, hc, exec, readTextFile, spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
 import { CLASS_COLORS, bond, classOf, nameOf, crabOf, settle, lookLabel, heroFromLook, remote, rolling, rolls, reel, ROLL_MS, DIE } from "./party.js";
-import { WIDE, needsYou, wideWidth } from "./panel.js";
+import { WIDE, needsYou, newCases, recentCases, wideWidth } from "./panel.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
 // "+" opens Herdr's new-menu, or the mod dungeon.local.json names as "newMenu" (dungeon-side/local.js has the
@@ -96,12 +96,14 @@ export default class Tabs extends View {
     if (!checking()) cx.timer.after(0, cx => this.showPanel("charsheet", cx));
   }
 
-  // How many cases need you, for the badge on the Temple button. The Temple sets it too while it's open.
+  // How many cases need you, and which are new, for the Temple button. The Temple sets the count too while it's open.
   async countNeeds() {
     if (!this.temple || checking()) return;
     const r = await exec(`${appHome()}/temple`, [], { timeout: 20000 }).catch(() => null);
     const n = r?.code === 0 ? needsYou(r.stdout) : null;
     if (n !== null && n !== shared("temple.needs")) setShared("temple.needs", n);
+    const recent = r?.code === 0 ? recentCases(r.stdout, shared("temple.seen")?.base ?? Infinity) : null;
+    if (recent && recent.join() !== (shared("temple.recent") ?? []).join()) setShared("temple.recent", recent);
   }
 
   // ponytail: one hc get + file read per agent every 10s (plus a pgrep for wrapped agents); old pid files are never cleaned (27 bytes each).
@@ -415,9 +417,11 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     const needs = this.temple ? shared("temple.needs") ?? 0 : 0;
+    const fresh = this.temple ? newCases(shared("temple.recent"), shared("temple.seen")) : [];
+    const badges = (needs ? 26 : 0) + (fresh.length ? 14 : 0);
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = (enabled.includes("charsheet") ? 70 : 0) + (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + (this.temple ? 82 : 0) + (needs ? 26 : 0);
-    const iconWidths = enabled.filter(panel => panel === "charsheet" || panel === "files" || panel === "changes").length * 32 + (this.temple ? 32 : 0) + (needs ? 26 : 0);
+    const panelWidths = (enabled.includes("charsheet") ? 70 : 0) + (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + (this.temple ? 82 : 0) + badges;
+    const iconWidths = enabled.filter(panel => panel === "charsheet" || panel === "files" || panel === "changes").length * 32 + (this.temple ? 32 : 0) + badges;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
@@ -538,8 +542,9 @@ export default class Tabs extends View {
         .text_size(L() *12.5).border_b(2).border_color(on ? t.accent : "#00000000").when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_click((_e, cx) => action ? action() : this.choosePanel(space, on ? null : id, cx)).child(svg(icon).size(14)).when(panelLabels, el => el.child(label))
-        .when(id === "temple" && needs > 0, el => el.tooltip(`${needs} ${needs === 1 ? "review needs" : "reviews need"} you`)
-          .child(div().min_w(20).h(20).px(5).flex().items_center().justify_center().bg(t.ansi1).text_color("#ffffff").text_size(16).child(String(needs))));
+        .when(id === "temple" && needs + fresh.length > 0, el => el.tooltip([needs && `${needs} ${needs === 1 ? "review needs" : "reviews need"} you`, fresh.length && `New: ${fresh.join(", ")}`].filter(Boolean).join(" · ")))
+        .when(id === "temple" && fresh.length > 0, el => el.child(div().flex_none().text_size(18).text_color(t.blocked).child("!")))
+        .when(id === "temple" && needs > 0, el => el.child(div().min_w(20).h(20).px(5).flex().items_center().justify_center().bg(t.ansi1).text_color("#ffffff").text_size(16).child(String(needs))));
     };
     const windowIcon = name => svg(`mods/tabs/win-${name}.svg`).size(windows && !compact ? 16 : 14);
     const captionSize = compact ? 20 : windows ? 28 : 22;

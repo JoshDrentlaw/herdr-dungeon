@@ -146,18 +146,17 @@ export default class Temple extends View {
 
   // A patient in bed: the sprite, what's news above it, its name and clock below. The rest is in the tooltip and the chart.
   bed(t, p, state, color, now, shown, k) {
-    const news = flagged(p, this.seen()), sprite = image(`${ART}/patient-${state}.svg`).w(24 * k).h(20 * k).absolute().left(0);
+    const news = flagged(p, this.seen()), fresh = unread(p, this.seen()), sprite = image(`${ART}/patient-${state}.svg`).w(24 * k).h(20 * k).absolute().left(0);
     return v_flex().id(`case-${p.id}`).flex_none().w(Math.max(24 * k, LABEL)).items_center().pb(2).border_b(2).border_color(shown ? t.accent : "#00000000")
       .cursor_pointer().hover(s => s.bg(t.foreground + "18")).on_click((_e, cx) => this.pick(p.id, cx))
-      .tooltip([p.title, p.note, news && "A visit left a message for you"].filter(Boolean).join("\n"))
+      .tooltip([p.title, p.note, fresh && "New since you last clicked it", news && "A visit left a message for you"].filter(Boolean).join("\n"))
       .child(div().relative().w(24 * k).h(24 * k)
         // The one who needs you waves; the others lie still.
         .child(state === "needs" ? sprite.loop("top", { from: 4 * k - 3, to: 4 * k, period: 700 }) : sprite.top(4 * k))
         .when(state === "watching" && blessed(p), el => el.child(image(`${ART}/halo.svg`).w(16 * k).h(6 * k).absolute().left(-k).loop("top", { from: 0, to: k, period: 1800 })))
-        .child(h_flex().absolute().top(0).right(0).gap(3).items_center()
-          .when(news, el => el.child(div().px(5).h(16).line_height(1).bg("#0e0a08").map(T(13)).text_color(t.blocked).child("!")))
-          .when(unread(p, this.seen()), el => el.child(div().p(2).bg("#0e0a08").child(this.dot(t, p))))))
-      .child(div().line_height(1.2).map(T(11.5)).text_color(color).whitespace_nowrap().child(p.id))
+        .when(news, el => el.child(div().absolute().top(0).right(0).px(5).h(16).line_height(1).bg("#0e0a08").map(T(13)).text_color(t.blocked).child("!"))))
+      // News lights up the name: a solid tag, as easy to spot as the bright rows of the departed.
+      .child(div().line_height(1.2).map(T(11.5)).whitespace_nowrap().text_color(fresh ? t.background : color).when(fresh, el => el.px(4).bg(t.accent)).child(p.id))
       .child(div().line_height(1.2).map(T(11)).text_color(t.muted).whitespace_nowrap().child(clock(p, now)));
   }
 

@@ -17,3 +17,13 @@ export function needsYou(text) {
   try { b = JSON.parse(text); } catch { return null; }
   return Array.isArray(b?.patients) ? b.patients.filter(p => p?.id && !HANDLED.includes(p.state)).length : null;
 }
+
+// The open cases with news since the Temple began keeping track (`base`), whether you've clicked them or not.
+export function recentCases(text, base) {
+  let b;
+  try { b = JSON.parse(text); } catch { return null; }
+  if (!Array.isArray(b?.patients)) return null;
+  return b.patients.filter(p => p?.id && p.state !== "discharged" && (p.visits?.[p.visits.length - 1]?.at ?? p.since) > base).map(p => String(p.id));
+}
+// Of those, the ones you've never clicked in the Temple (shared "temple.seen"): the "!" on its button.
+export const newCases = (recent, seen) => (recent ?? []).filter(id => !(id in (seen?.at ?? {})));
