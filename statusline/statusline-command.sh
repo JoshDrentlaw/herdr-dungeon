@@ -107,12 +107,16 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
     [ -f "$XP_LOG" ] && XP_NAME=$(grep '^{"type":"custom-title"' "$XP_LOG" | tail -1 | jq -r '.customTitle // empty' 2>/dev/null)
     # spellbook:start. Spells cast this session: skills (Skill tool calls and typed /commands) and summons
     # (subagents), as [{kind, name, n}], most cast first. Built-in /commands aren't spells.
-    # Each pattern is anchored to the real record: the same text also turns up in tool output, in the
-    # api-request-blob copy of each request, and in a tool call's wireToolInputs echo.
+    # Claude Code writes one call several times (a call-started record, the assistant message, an api-request-blob
+    # copy), so grep only finds candidate lines, and jq counts each assistant tool call once, by its id.
     # ponytail: built-ins are a hand-kept deny list; a new built-in shows as a spell until it's added.
     SPELLS='[]'
-    [ -f "$XP_LOG" ] && SPELLS=$(command grep -ohE '"name":"Skill","input":\{"skill":"[^"]+"|"name":"(Agent|Task)","input":\{[^}]*"subagent_type":"[^"]+"|"role":"user","content":"<command-message>[^<]*</command-message>\\n<command-name>/[^<]+</command-name>' "$XP_LOG" \
-        | sed -E 's/.*"skill":"([^"]+)"/skill \1/; s/.*"subagent_type":"([^"]+)"/summon \1/; s#.*<command-name>/([^<]+)</command-name>#skill \1#' \
+    [ -f "$XP_LOG" ] && SPELLS=$(command grep -hE '"name":"(Skill|Agent|Task)"|"content":"<command-message>' "$XP_LOG" \
+        | jq -Rnr '[inputs | fromjson? | if .type == "assistant" then .message.content[]? | select(.type? == "tool_use")
+                | if .name == "Skill" then [.id, "skill \(.input.skill)"]
+                  elif .name == "Agent" or .name == "Task" then [.id, "summon \(.input.subagent_type // "general-purpose")"] else empty end
+            elif .type == "user" then .message.content | strings | capture("^<command-message>[^<]*</command-message>\n<command-name>/(?<n>[^<]+)</command-name>") | [null, "skill \(.n)"]
+            else empty end] | (map(select(.[0])) | unique_by(.[0])) + map(select(.[0] | not)) | .[][1]' \
         | command grep -vE '^skill (add-dir|agents|bashes|bug|clear|compact|config|context|cost|doctor|effort|exit|export|fast|feedback|help|hooks|ide|init|login|logout|mcp|memory|model|output-style|permissions|plugin|privacy-settings|release-notes|reload-plugins|resume|rewind|sandbox|status|tasks|terminal-setup|theme|todos|upgrade|usage|vim)$' \
         | jq -Rnc '[inputs | capture("^(?<kind>\\S+) (?<name>.+)$")] | group_by([.kind, .name]) | map(.[0] + {n: length}) | sort_by(-.n)')
     # spellbook:end

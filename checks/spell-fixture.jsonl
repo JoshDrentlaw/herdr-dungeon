@@ -1,10 +1,15 @@
 {"type":"user","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>\n<command-args>ABC-1</command-args>"}}
 {"type":"api-request-blob","message":{"role":"user","content":[{"type":"text","text":"<command-message>orient</command-message>\n<command-name>/orient</command-name>"}]}}
 {"tools":[{"name":"Skill","description":"Invoke a skill. \"subagent_type\":\"fake\"","input_schema":{"subagent_type":{"type":"string"}}}]}
-{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"pdf"},"caller":{"type":"direct"}}]}}
-{"message":{"content":[{"type":"tool_use","id":"t1","name":"Agent","input":{"subagent_type":"miller","description":"x"}}]},"wireToolInputs":{"t1":{"subagent_type":"miller"}}}
-{"message":{"content":[{"type":"tool_use","name":"Agent","input":{"description":"y","subagent_type":"miller"}}]}}
+{"type":"call-started","toolUseId":"t1","name":"Skill","input":{"skill":"pdf"}}
+{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"pdf"}}]}}
+{"type":"api-request-blob","hash":"h","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"pdf"}}]}}
+{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"pdf"}}]}}
+{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t2","name":"Agent","input":{"subagent_type":"miller","description":"x"}}]},"wireToolInputs":{"t2":{"subagent_type":"miller"}}}
+{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t3","name":"Agent","input":{"prompt":"look at {a}","subagent_type":"miller"}}]}}
+{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t4","name":"Agent","input":{"prompt":"no type given"}}]}}
 {"type":"user","message":{"role":"user","content":"<command-message>clear</command-message>\n<command-name>/clear</command-name>"}}
 {"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"     89 <command-name>/orient</command-name>\n"}]}}
 {"type":"user","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>"}}
-{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"ponytail:ponytail"}}]}}
+{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t5","name":"Skill","input":{"skill":"ponytail:ponytail"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t6","name":"Skill","inp
