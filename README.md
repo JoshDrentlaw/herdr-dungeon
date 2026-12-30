@@ -38,8 +38,9 @@ Select a session and its sheet opens beside it:
   (1 gp = $1, so $63.69 is 6 pp 3 gp 6 sp 9 cp). **Damage** is lines added and removed.
 - **Loot** is the uncommitted work in its checkout (staged, modified, untracked).
 - **A name.** The sheet and the tab take the session's `/rename` name.
-- **Spellbook:** every skill the session cast (`/orient ×3`) and every subagent it summoned, counted
-  from its transcript.
+- **Spellbook:** every skill the session cast (`/orient ×3 · 40m`: three times, last 40 minutes ago), gold when you asked for the last one and purple when the agent cast it by itself, and every
+  subagent it summoned, the latest first. A subagent that's still out glows. Hover one for what each cast was for.
+- **Quest:** the ticket or PR it's working on, with its title.
 
 <p>
   <img src="docs/sheet.png" width="360" alt="A character sheet">

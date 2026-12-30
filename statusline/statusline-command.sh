@@ -106,19 +106,39 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
     XP_NAME=""
     [ -f "$XP_LOG" ] && XP_NAME=$(grep '^{"type":"custom-title"' "$XP_LOG" | tail -1 | jq -r '.customTitle // empty' 2>/dev/null)
     # spellbook:start. Spells cast this session: skills (Skill tool calls and typed /commands) and summons
-    # (subagents), as [{kind, name, n}], most cast first. Built-in /commands aren't spells.
+    # (subagents), as [{kind, name, n, casts: [{at, on, out, you}]}], the last cast first. casts holds the newest 8: when,
+    # what on (a skill's arguments, a summon's description), out: true while a summon hasn't come back, and you: true
+    # for a skill the person asked for: typed as a command, or named in their last message ("tests pass. /submit"),
+    # which Claude Code logs as the agent's own call. Another agent's message (<hc from=...>) or a schedule isn't the person.
     # Claude Code writes one call several times (a call-started record, the assistant message, an api-request-blob
     # copy), so grep only finds candidate lines, and jq counts each assistant tool call once, by its id.
-    # ponytail: built-ins are a hand-kept deny list; a new built-in shows as a spell until it's added.
+    # ponytail: built-in /commands aren't spells, by a hand-kept deny list; a new one shows until it's added.
+    BUILTIN='^(add-dir|agents|bashes|bug|clear|compact|config|context|cost|doctor|effort|exit|export|fast|feedback|help|hooks|ide|init|login|logout|mcp|memory|model|output-style|permissions|plugin|privacy-settings|release-notes|reload-plugins|resume|rewind|sandbox|status|tasks|terminal-setup|theme|todos|upgrade|usage|vim)$'
     SPELLS='[]'
-    [ -f "$XP_LOG" ] && SPELLS=$(command grep -hE '"name":"(Skill|Agent|Task)"|"content":"<command-message>' "$XP_LOG" \
-        | jq -Rnr '[inputs | fromjson? | if .type == "assistant" then .message.content[]? | select(.type? == "tool_use")
-                | if .name == "Skill" then [.id, "skill \(.input.skill)"]
-                  elif .name == "Agent" or .name == "Task" then [.id, "summon \(.input.subagent_type // "general-purpose")"] else empty end
-            elif .type == "user" then .message.content | strings | capture("^<command-message>[^<]*</command-message>\n<command-name>/(?<n>[^<]+)</command-name>") | [null, "skill \(.n)"]
-            else empty end] | (map(select(.[0])) | unique_by(.[0])) + map(select(.[0] | not)) | .[][1]' \
-        | command grep -vE '^skill (add-dir|agents|bashes|bug|clear|compact|config|context|cost|doctor|effort|exit|export|fast|feedback|help|hooks|ide|init|login|logout|mcp|memory|model|output-style|permissions|plugin|privacy-settings|release-notes|reload-plugins|resume|rewind|sandbox|status|tasks|terminal-setup|theme|todos|upgrade|usage|vim)$' \
-        | jq -Rnc '[inputs | capture("^(?<kind>\\S+) (?<name>.+)$")] | group_by([.kind, .name]) | map(.[0] + {n: length}) | sort_by(-.n)')
+    [ -f "$XP_LOG" ] && CASTS=$(command grep -hE '"name":"(Skill|Agent|Task)"|"content":"<command-message>|"kind":"human"' "$XP_LOG" \
+        | jq -Rnc --arg builtin "$BUILTIN" 'def line: tostring | gsub("\\s+"; " ") | .[:120];
+            def said: (if .type == "user" and .origin.kind? == "human" then .message.content
+                elif .type == "attachment" and .attachment.origin.kind? == "human" then .attachment.prompt else null end)
+                | if type == "array" then map(.text? // empty) | join("\n") else . end
+                | if type == "string" and contains("<hc from=") then "" else . end;
+            [foreach (inputs | fromjson?) as $r (null; ($r | said) // .; . as $said | $r
+            | if .type == "assistant" then .message.content[]? | select(.type? == "tool_use")
+                | if .name == "Skill" then {id, kind: "skill", name: .input.skill, on: (.input.args // "" | line),
+                        you: (.input.skill as $s | $said // "" | test("(^|[^\\w/.~<>-])/([\\w-]+:)?" + ($s | split(":") | last) + "(?![\\w/:-])"))}
+                  elif .name == "Agent" or .name == "Task" then {id, kind: "summon", name: (.input.subagent_type // "general-purpose"), on: (.input.description // "" | line)} else empty end
+              elif .type == "user" then .message.content | strings
+                | capture("^<command-message>[^<]*</command-message>\n<command-name>/(?<name>[^<]+)</command-name>(\n<command-args>(?<on>[^<]*))?") | {id: null, kind: "skill", name, on: (.on // "" | line), you: ($r.turnOrigin != "scheduled")}
+              else empty end
+            | .at = ($r.timestamp // "" | sub("\\.\\d+Z$"; "Z") | (fromdateiso8601? // 0)))]
+            | (map(select(.id)) | unique_by(.id)) + map(select(.id | not)) | map(select(.kind == "summon" or (.name | test($builtin) | not)))')
+    # Which summons came back: a result that isn't just "launched", or the notification that one finished.
+    BACK='[]'
+    SUMMONS=$(jq -r '.[] | select(.kind == "summon").id' <<< "${CASTS:-[]}")
+    [ -n "$SUMMONS" ] && BACK=$(command grep -hF "$SUMMONS" "$XP_LOG" | jq -Rnc '[inputs | fromjson?
+        | if .type == "user" and (.message.content | type) == "array" then select(((.toolUseResult | objects | .status) // "") != "async_launched") | .message.content[] | .tool_use_id? // empty
+          else (.content?, .message.content?) | strings | select(startswith("<task-notification>")) | scan("<tool-use-id>([^<]+)")[0] end]')
+    [ -n "$CASTS" ] && SPELLS=$(jq -c --argjson back "${BACK:-[]}" 'map(.id as $id | .out = (.kind == "summon" and ($back | index($id) | not)))
+        | group_by([.kind, .name]) | map(sort_by(-.at) | {kind: .[0].kind, name: .[0].name, n: length, casts: (map({at, on, out, you: (.you // false)}) | .[:8])}) | sort_by(-.casts[0].at)' <<< "$CASTS")
     # spellbook:end
     # The agent Claude was started as (`--agent house` = a Dr. House review, shown as a Cleric).
     XP_AGENT=$(tr '\0' ' ' < "/proc/$XP_PID/cmdline" 2>/dev/null | grep -oE -- '--agent[= ][A-Za-z0-9_-]+' | head -1 | sed -E 's/^--agent[= ]//')

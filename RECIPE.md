@@ -60,7 +60,7 @@ diff right); going back to the sheet restores both sizes.
 **The character sheet**: a 64×64 layered portrait (race body, class outfit, rolled extras: capes, pets,
 wings, scars, beards, hats, a second item), "Name the Race Class", Level and an XP bar (context window
 use; each compaction is a level), GOLD in coins, DAMAGE (lines added/removed), LOOT (staged, modified,
-untracked files in its checkout) and SPELLBOOK (skills cast and subagents summoned, with counts).
+untracked files in its checkout) and SPELLBOOK (skills cast and subagents summoned, the last cast first, with counts and how long ago; a skill is gold when the person asked for its last cast, by typing it or naming it in their last message, and purple when the agent cast it by itself; a subagent still out glows; hovering lists what each cast was for), then its quest, branch and folder.
 
 ## How it behaves
 

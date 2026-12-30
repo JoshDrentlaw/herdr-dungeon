@@ -35,6 +35,9 @@ export default class SheetSide extends View {
         const ids = new Map();
         for (const [address, q] of questsFor(list, labelsFor(list))) if (!ids.has(q.id)) ids.set(q.id, cwd.get(address));
         await askQuests(ids);
+        // The sheet shows its session's quest too, and mods can't import from each other.
+        const list2 = agents(), of = Object.fromEntries([...questsFor(list2, labelsFor(list2))].map(([address, q]) => [address, { id: q.id, title: q.title }]));
+        if (JSON.stringify(of) !== JSON.stringify(shared("dungeon.questOf") ?? {})) setShared("dungeon.questOf", of);
       });
       ask(cx);
       cx.timer.every(60000, cx => { if (window()?.visible) ask(cx); });

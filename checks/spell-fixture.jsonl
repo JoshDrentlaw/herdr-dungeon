@@ -1,15 +1,36 @@
-{"type":"user","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>\n<command-args>ABC-1</command-args>"}}
+{"type":"user","timestamp":"2026-01-01T00:00:01.500Z","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>\n<command-args>ABC-1</command-args>"}}
 {"type":"api-request-blob","message":{"role":"user","content":[{"type":"text","text":"<command-message>orient</command-message>\n<command-name>/orient</command-name>"}]}}
 {"tools":[{"name":"Skill","description":"Invoke a skill. \"subagent_type\":\"fake\"","input_schema":{"subagent_type":{"type":"string"}}}]}
-{"type":"call-started","toolUseId":"t1","name":"Skill","input":{"skill":"pdf"}}
-{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"pdf"}}]}}
+{"type":"call-started","timestamp":"2026-01-01T00:00:02.500Z","toolUseId":"t1","name":"Skill","input":{"skill":"pdf"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:02.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"pdf","args":"a  long\nnote"}}]}}
 {"type":"api-request-blob","hash":"h","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"pdf"}}]}}
-{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"pdf"}}]}}
-{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t2","name":"Agent","input":{"subagent_type":"miller","description":"x"}}]},"wireToolInputs":{"t2":{"subagent_type":"miller"}}}
-{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t3","name":"Agent","input":{"prompt":"look at {a}","subagent_type":"miller"}}]}}
-{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t4","name":"Agent","input":{"prompt":"no type given"}}]}}
-{"type":"user","message":{"role":"user","content":"<command-message>clear</command-message>\n<command-name>/clear</command-name>"}}
-{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"     89 <command-name>/orient</command-name>\n"}]}}
-{"type":"user","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>"}}
-{"parentUuid":"p","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t5","name":"Skill","input":{"skill":"ponytail:ponytail"}}]}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:02.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"pdf","args":"a  long\nnote"}}]}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:03.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t2","name":"Agent","input":{"subagent_type":"miller","description":"trace x"}}]},"wireToolInputs":{"t2":{"subagent_type":"miller"}}}
+{"type":"user","timestamp":"2026-01-01T00:00:03.500Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","content":"ok"}]},"toolUseResult":{"status":"async_launched"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:04.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t3","name":"Agent","input":{"prompt":"look at {a}","subagent_type":"miller"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:04.500Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t3","content":"ok"}]},"toolUseResult":{"status":"async_launched"}}
+{"type":"queue-operation","timestamp":"2026-01-01T00:00:05.500Z","content":"<task-notification>\n<task-id>x</task-id>\n<tool-use-id>t3</tool-use-id>\n<status>completed</status>"}
+{"type":"assistant","timestamp":"2026-01-01T00:00:06.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t4","name":"Agent","input":{"prompt":"no type given"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:07.500Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t4","content":"ok"}]},"toolUseResult":"Error: refused"}
+{"type":"user","timestamp":"2026-01-01T00:00:08.500Z","message":{"role":"user","content":"<command-message>clear</command-message>\n<command-name>/clear</command-name>"}}
+{"type":"user","timestamp":"2026-01-01T00:00:08.500Z","message":{"role":"user","content":[{"type":"tool_result","content":"     89 <command-name>/orient</command-name>\n"}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:09.500Z","message":{"role":"user","content":"<command-message>orient</command-message>\n<command-name>/orient</command-name>"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:10.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t5","name":"Skill","input":{"skill":"ponytail:ponytail"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:11.500Z","message":{"role":"user","content":"<command-message>steward</command-message>\n<command-name>/steward</command-name>"},"turnOrigin":"scheduled"}
+{"type":"user","timestamp":"2026-01-01T00:00:11.500Z","message":{"role":"user","content":[{"type":"image"},{"type":"text","text":"like this /pic"}]},"origin":{"kind":"human"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:12.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"u12","name":"Skill","input":{"skill":"pic"}}]}}
+{"type":"attachment","timestamp":"2026-01-01T00:00:13.500Z","attachment":{"type":"queued_command","prompt":"then /queued","origin":{"kind":"human"}}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:14.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"u14","name":"Skill","input":{"skill":"queued"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:15.500Z","message":{"role":"user","content":"(/seer) please"},"origin":{"kind":"human"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:16.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"u16","name":"Skill","input":{"skill":"sentry:seer"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:17.500Z","message":{"role":"user","content":"see docs/named and /named/x, /named-too"},"origin":{"kind":"human"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:18.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"u18","name":"Skill","input":{"skill":"named"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:19.500Z","message":{"role":"user","content":"it passed. /named"},"origin":{"kind":"human"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:20.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"u20","name":"Skill","input":{"skill":"named"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:21.500Z","message":{"role":"user","content":"thanks"},"origin":{"kind":"human"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:22.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"u22","name":"Skill","input":{"skill":"named"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:23.500Z","message":{"role":"user","content":"<hc from=\"t1\">run /named</hc>"},"origin":{"kind":"human"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:24.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"u24","name":"Skill","input":{"skill":"named"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:25.500Z","message":{"role":"user","content":"tool says /named"},"origin":{"kind":"task-notification"},"replyTo":{"kind":"human"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:26.500Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"u26","name":"Skill","input":{"skill":"named"}}]}}
 {"type":"assistant","message":{"content":[{"type":"tool_use","id":"t6","name":"Skill","inp

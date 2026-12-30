@@ -7,6 +7,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { agents, appHome, exec, terminals, panes, spaces, shared, setShared, home, notify, run, theme, layoutOptions } from "herdr";
 import { CLASS_COLORS, classOf, raceOf, nameOf, roleOf, coins, rolling, reel, DIE } from "./party.js";
 import { heldCase } from "./held.js";
+import { age, spellView } from "./spells.js";
 import { portraitOf, layerPath, SIZE, SCALE } from "./portrait.js";
 
 // Same as dungeon-files: Jersey 10 gets hard to read below MIN px, so smaller text uses Geist.
@@ -17,7 +18,6 @@ const T = n => el => { const s = Number(layoutOptions().label_size ?? 100) / 100
 const STATUS_WORD = { working: "Working", watching: "On watch", blocked: "Needs you", done: "Done", idle: "Resting" };
 const WAITING = /still running/i;
 const folder = cwd => { if (!cwd) return ""; const h = home(); return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd; };
-const age = ms => { const m = Math.floor(ms / 60000); return m < 1 ? "<1m" : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`; };
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 function label(tab, lead) {
   const prog = lead?.program?.name;
@@ -30,17 +30,19 @@ function label(tab, lead) {
 }
 
 
-// Skills cast this session (purple, as /commands) and subagents summoned (teal), most cast first.
-// "ponytail:ponytail" shows as /ponytail, "sentry:sentry-debug-issue" as /sentry-debug-issue.
-const spellbook = (t, spells) => v_flex().gap(4).p(6).border(2).border_color(t.border).bg(t.canvas)
-  .child(div().map(T(10)).text_color(t.dim).child("SPELLBOOK"))
+// Skills cast this session (purple, as /commands) and subagents summoned (teal), the last cast first (spells.js).
+// A summon that's still out is filled in and glows.
+const spellbook = (t, spells, awake) => v_flex().gap(4).p(6).border(2).border_color(t.border).bg(t.canvas)
+  .child(h_flex().justify_between().map(T(10)).text_color(t.dim).child("SPELLBOOK")
+    .when(Boolean(spells?.some(sp => sp.kind === "skill")), el => el.child(h_flex().gap(8)
+      .child(div().text_color(t.ansi11).child("you")).child(div().text_color(t.ansi13).child("agent")))))
   .child(!spells?.length ? div().map(T(13)).text_color(t.dim).child("no spells cast")
-    : h_flex().flex_wrap().gap(5).map(T(12)).children(spells.slice(0, 16).map(sp => {
-      const summon = sp.kind === "summon", color = summon ? t.ansi6 : t.ansi13;
-      const name = summon ? sp.name.charAt(0).toUpperCase() + sp.name.slice(1) : `/${sp.name.split(":").pop()}`;
-      return h_flex().gap(3).px(5).py(1).border(1).border_color(color).text_color(color)
-        .tooltip(summon ? `Summoned ${sp.name} ×${sp.n}` : `Cast ${sp.name} ×${sp.n}`)
-        .child(name).when(sp.n > 1, el => el.child(div().text_color(t.dim).child(`×${sp.n}`)));
+    : h_flex().flex_wrap().gap(5).map(T(12)).children(spells.slice(0, 16).map((sp, i) => {
+      const v = spellView(sp, awake, Date.now()), color = sp.kind === "summon" ? t.ansi6 : v.you ? t.ansi11 : t.ansi13;
+      return h_flex().id(`spell-${i}`).gap(4).px(5).py(1).border(1).border_color(color).text_color(color).tooltip(v.tip)
+        .when(v.out, el => el.bg(color + "33").loop("opacity", { from: 0.55, to: 1, period: 1400 }))
+        .child(v.name).when(Boolean(v.count), el => el.child(div().text_color(t.dim).child(v.count)))
+        .when(Boolean(v.when), el => el.child(div().text_color(v.out ? t.foreground : t.muted).child(`· ${v.when}`)));
     })));
 
 export default class Sheet extends View {
@@ -102,6 +104,7 @@ export default class Sheet extends View {
     let status = agent?.status ?? tab?.status ?? "idle";
     if (status === "working" && WAITING.test(terminals().find(k => k.address === agent?.address)?.report?.msg ?? "")) status = "watching";
     const tone = status === "watching" ? t.ansi6 : t[status] ?? t.border;
+    const quest = agent && shared("dungeon.questOf")?.[agent.address];
     const pct = Math.max(0, Math.min(100, Number(xp?.pct) || 0));
     const level = xp ? (Number(xp.compactions) || 0) + 1 : null;
     const race = cls && raceOf(agent.address), role = agent && roleOf(agent.address);
@@ -158,8 +161,11 @@ export default class Sheet extends View {
             .child(box("LOOT", ...(xp.staged || xp.modified || xp.untracked
               ? [xp.staged > 0 && word(`${xp.staged} staged`, t.ansi2), xp.modified > 0 && word(`${xp.modified} modified`, t.ansi3), xp.untracked > 0 && word(`${xp.untracked} untracked`, t.muted)].filter(Boolean)
               : [word("none", t.dim)]))))
-          .child(spellbook(t, xp.spells)))
+          .child(spellbook(t, xp.spells, status === "working" || status === "watching")))
         .child(v_flex().gap(3).map(T(11))
+          // The ticket or PR it works on (dungeon-side shares it), as in the sidebar.
+          .when(Boolean(quest), el => el.child(h_flex().items_start().gap(6).child(word("QUEST", t.dim))
+            .child(div().flex_1().min_w(0).text_color(t.foreground).child([quest.id, quest.title].filter(Boolean).join(" · ")))))
           .child(h_flex().gap(6).child(word("BRANCH", t.dim)).child(div().min_w(0).truncate().text_color(t.muted).child(xp?.branch || lead?.branch || "none")))
           .child(h_flex().gap(6).child(word("FOLDER", t.dim)).child(div().min_w(0).truncate().text_color(t.muted).child(folder(lead?.cwd) || "—"))));
 
