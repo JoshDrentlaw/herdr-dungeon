@@ -33,7 +33,10 @@ RESET='\033[0m'
 
 # ── Git info (cached) ──────────────────────────────────────────
 # One cache per directory: sessions in different repos would otherwise show each other's branch.
-CACHE_FILE="/tmp/claude-statusline-git-cache-$(printf '%s' "$CWD" | cksum | cut -d' ' -f1)"
+# In a private folder: in /tmp, another user of the machine could put a file or a link there first.
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/herdr-dungeon"
+[ -d "$CACHE_DIR" ] || mkdir -p -m 700 "$CACHE_DIR"
+CACHE_FILE="$CACHE_DIR/git-$(printf '%s' "$CWD" | cksum | cut -d' ' -f1)"
 CACHE_MAX_AGE=5
 
 cache_is_stale() {
@@ -141,7 +144,16 @@ if [ "${XP_PID:-1}" -gt 1 ]; then
         | group_by([.kind, .name]) | map(sort_by(-.at) | {kind: .[0].kind, name: .[0].name, n: length, casts: (map({at, on, out, you: (.you // false)}) | .[:8])}) | sort_by(-.casts[0].at)' <<< "$CASTS")
     # spellbook:end
     # The agent Claude was started as (`--agent house` = a Dr. House review, shown as a Cleric).
-    XP_AGENT=$(tr '\0' ' ' < "/proc/$XP_PID/cmdline" 2>/dev/null | grep -oE -- '--agent[= ][A-Za-z0-9_-]+' | head -1 | sed -E 's/^--agent[= ]//')
+    # Only a real argument counts: a prompt may talk about --agent too.
+    XP_AGENT=""; PREV=""
+    if [ -r "/proc/$XP_PID/cmdline" ]; then
+        while IFS= read -r -d '' ARG; do
+            [ "$PREV" = --agent ] && XP_AGENT=$ARG
+            [[ "$ARG" == --agent=* ]] && XP_AGENT=${ARG#--agent=}
+            [[ "$XP_AGENT" =~ ^[A-Za-z0-9_-]+$ ]] && break
+            XP_AGENT=""; PREV=$ARG
+        done < "/proc/$XP_PID/cmdline"
+    fi
     XP_DIR="$HOME/.config/herdr-app/data/dungeon-tabs/xp"
     # Plus the character sheet on the active card: gold (cost), damage (lines),
     # torches (5h limit, back on a short rest), rations (weekly limit, back on a long rest), loot (git counts)

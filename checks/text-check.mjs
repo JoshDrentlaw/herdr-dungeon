@@ -1,5 +1,5 @@
-// Checks what the Files editor makes of a file (mods/dungeon-files/edit.js).   node checks/edit-check.mjs
-import { indentOf, languageOf, toDisk } from "../mods/dungeon-files/edit.js";
+// Checks what the Files viewer makes of a file (mods/dungeon-files/text.js).   node checks/text-check.mjs
+import { indentOf, languageOf } from "../mods/dungeon-files/text.js";
 const indent = (text, size, tabs) => { const i = indentOf(text); return i.size === size && i.tabs === tabs; };
 const cases = [
   ["an extension the editor knows", () => languageOf("a/b.php", "") === "php"],
@@ -14,8 +14,6 @@ const cases = [
   ["a file with a four-space indent", () => indent("a\n    b\n        c\n", 4, false)],
   ["a file with tabs", () => indent("a\n\tb\n\t\tc\n", 4, true)],
   ["mostly spaces, one tab", () => indent("a\n  b\nc\n  d\n\te\n", 2, false)],
-  ["a CRLF file stays CRLF, new lines too", () => toDisk("a\r\nb\nc", "a\r\nc") === "a\r\nb\r\nc"],
-  ["an LF file stays LF", () => toDisk("a\nb", "a\n") === "a\nb"],
 ];
 let failed = 0;
 for (const [name, ok] of cases) { let r = false; try { r = ok(); } catch {} if (!r) { failed++; console.log("FAIL", name); } }

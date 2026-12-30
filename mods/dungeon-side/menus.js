@@ -4,7 +4,7 @@ import { appHome, closeOverlay, exec, home, keys, machines, notify, openOverlay,
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import { L } from "./sidebar.js";
 import { CLASS_COLORS, bond, nameOf, otherHeroes, rollHero, wear } from "./party.js";
-import { moveTerminal } from "./move.js";
+import { moveTerminal, realmOf } from "./move.js";
 import { peekAt } from "./agents.js";
 import { localItems, parseLocal, replaceRows, tabCommand } from "./local.js";
 import { AGES, STATES, filterOf, filtering } from "./realms.js";
@@ -232,7 +232,7 @@ export class SidebarMenu {
     const ps = panes(), sp = spaces();
     const spaceOf = a => { const tab = ps.find(p => p.terminal === a)?.tab; return tab && sp.find(s => s.tabs.some(c => c.id === tab)); };
     const mine = spaceOf(address), base = spaceOf(leader) ?? sp.find(s => s.active);
-    const realm = sp.find(s => !s.machine && s.folder === k.cwd);
+    const realm = realmOf(sp, address, k.cwd);
     const busy = root => terminals().some(x => x.address !== address && x.state === "live" && (x.cwd === root || x.cwd?.startsWith(`${root}/`)));
     const mineRows = this.localRows("follower", k.cwd, { space: base?.id, ends: { follower: address },
       tabFolder: item => item.root?.replace(/\/[^/]*$/, "") || k.cwd }).filter(r => !r.first || !r.root || !busy(r.root));

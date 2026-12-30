@@ -44,6 +44,8 @@ export function questsFor(list, labels) {
 const ASK_EVERY = 10 * 60 * 1000, FORGET = 24 * 60 * 60 * 1000;
 // ponytail: module state on purpose, so the Party and Realms copies don't both ask for one id.
 const asking = new Set();
+// A hook that failed or had nothing to say keeps the title it gave before.
+export const answer = (title, before, now) => ({ title: title || before?.title || "", at: now });
 export async function askQuests(ids, now = Date.now()) {
   const known = shared("dungeon.quests") ?? {}, got = {};
   for (const [id, cwd] of ids) {
@@ -51,7 +53,7 @@ export async function askQuests(ids, now = Date.now()) {
     asking.add(id);
     let title = "";
     try { const r = await exec(`${appHome()}/quest`, [id], { cwd: cwd ?? undefined, timeout: 15000 }); if (r.code === 0) title = r.stdout.split("\n")[0].trim(); } catch {}
-    got[id] = { title, at: now };
+    got[id] = answer(title, known[id], now);
     asking.delete(id);
   }
   if (!Object.keys(got).length) return;

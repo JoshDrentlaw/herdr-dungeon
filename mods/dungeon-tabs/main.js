@@ -2,6 +2,7 @@ import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, home, appHome, hc, exec, readTextFile, spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
 import { CLASS_COLORS, bond, classOf, nameOf, crabOf, settle, lookLabel, heroFromLook, remote, rolling, rolls, reel, ROLL_MS, DIE } from "./party.js";
+import { agentArg, agentIn } from "./started.js";
 import { WIDE, needsYou, newCases, recentCases, wideWidth } from "./panel.js";
 import { L, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
@@ -22,9 +23,6 @@ const WAITING = /still running/i;
 const folder = cwd => { if (!cwd) return ""; const h = home(); return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd; };
 const age = ms => { const m = Math.floor(ms / 60000); return m < 1 ? "<1m" : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`; };
 
-// Dungeon: the agent a session was started as (`claude --agent house`), from its command line or, for a
-// wrapped Claude, the status line's export. A bonded agent's sessions wear its hero (party.js settle).
-const AGENT = /--agent[= ]([A-Za-z0-9_-]+)/;
 const SLAB = "#120d0acc";
 
 // A tab Herdr named (unnamed, or after its program) follows its agent's live
@@ -137,7 +135,9 @@ export default class Tabs extends View {
         if (!file && kids.length) started = (await hc(["exec", ...(on ? ["--on", on] : []), "ps", "-o", "args=", "-p", kids.join(",")]).catch(() => null))?.stdout;
       }
       if (file) xp[a.address] = file;
-      const agent = AGENT.exec((fg.argv ?? []).join(" "))?.[1] || file?.agent || AGENT.exec(started ?? "")?.[1];
+      // The agent it was started as; a bonded agent's sessions wear its hero (party.js settle). Its command line
+      // first: a status-line file can be an older process's with the same pid.
+      const agent = agentArg(fg.argv) || file?.agent || agentIn(started);
       if (agent) agentOf[a.address] = agent;
       if (born != null) borns[a.address] = born;
     }

@@ -1,4 +1,4 @@
-// Dungeon: what the Files editor needs to know about a file's text.
+// Dungeon: what the Files viewer needs to know about a file's text.
 
 // The editor highlights by these names. A file without a known extension goes by its name, then its #! line.
 const EXT = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", jsonc: "json", lock: "json", jsonl: "json",
@@ -16,7 +16,7 @@ export function languageOf(path, text) {
   return SHEBANG.find(([re]) => first && re.test(first))?.[1] ?? "txt";
 }
 
-// The indent a file already uses, so Tab matches it.
+// The indent a file already uses, so tabs and indent guides match it.
 export function indentOf(text) {
   const steps = {};
   let tabs = 0, spaces = 0, last = 0;
@@ -33,6 +33,3 @@ export function indentOf(text) {
   const [best] = Object.entries(steps).sort((a, b) => b[1] - a[1]);
   return { size: best ? Number(best[0]) : 4, tabs: false };
 }
-
-// The editor's text as it goes to disk: with the line endings `base` (the file as it was read) has.
-export const toDisk = (text, base) => base.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text;

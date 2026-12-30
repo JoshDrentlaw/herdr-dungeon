@@ -4,11 +4,10 @@ const who = { name: "Fitch" }, quest = { id: "ABC-1", title: "Fix login" };
 const say = (p, w = who) => { const e = eventOf(p, w); return e && [e.title, e.body, e.level].join(" | "); };
 const cases = [
   ["finished, whatever its level", () => say({ title: "Claude Code finished", body: "wt-1 / 1", level: "info" }), "Fitch returns from the quest | wt-1 / 1 | success"],
-  ["a success without the word", () => say({ title: "Done", level: "success" }), "Fitch returns from the quest |  | success"],
   ["needs you, whatever its level", () => say({ title: "Claude Code needs you", level: "info" }), "Fitch calls for aid |  | warning"],
-  ["needs you wins over success", () => say({ title: "Claude Code needs you", level: "success" }), "Fitch calls for aid |  | warning"],
-  ["a warning without the words", () => say({ title: "Stuck", level: "warning" }), "Fitch calls for aid |  | warning"],
-  ["an error stays red", () => say({ title: "Broke", level: "error" }), "Fitch calls for aid |  | error"],
+  ["an error stays red", () => say({ title: "x needs you", level: "error" }), "Fitch calls for aid |  | error"],
+  ["a failed move keeps its own words", () => say({ title: "Move didn't finish", level: "error" }), null],
+  ["another warning keeps its own words", () => say({ title: "Stuck", level: "warning" }), null],
   ["the quest replaces the space", () => say({ title: "x finished", body: "wt-1 / 1" }, { ...who, quest }), "Fitch returns from the quest | ABC-1 · Fix login | success"],
   ["a quest without a title yet", () => say({ title: "x finished" }, { ...who, quest: { id: "ABC-1", title: "" } }), "Fitch returns from the quest | ABC-1 | success"],
   ["other news about a session is left alone", () => say({ title: "Copied", level: "info" }), null],

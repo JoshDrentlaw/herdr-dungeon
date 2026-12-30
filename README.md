@@ -125,10 +125,8 @@ window on the machine the session runs on; the other window follows.
 **Files** and **Changes** need more room than the character sheet, so opening one folds the sidebar and gives its
 width to the panel. Your terminal keeps its size. **Sheet** puts everything back.
 
-- **Files** has the tree beside an editor with syntax highlighting. Ctrl+S (or **Save**) saves. A file an agent
-  changes updates as you watch; if you have unsaved edits it warns you instead, and never saves over the agent's
-  version. Unsaved edits survive switching files and realms, but not restarting Herdr. Files on another machine,
-  over 400 KB, or with mixed line endings are read-only.
+- **Files** has the tree beside a read-only view with syntax highlighting. A file an agent changes updates as you
+  watch (files on another machine don't).
 - **Changes** has the changed files beside the diff. Its **Commit** button commits everything it lists.
 
 ### The Temple: reviews your Head Cleric runs
