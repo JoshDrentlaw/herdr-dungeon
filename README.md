@@ -160,8 +160,8 @@ as you use them, with the countdown beside them, and a row only speaks up when i
 
 ### Game-event toasts
 
-When a session finishes, it *returns from the quest*. When it hits a permission prompt, it *calls for
-aid*, and for a simple yes/no request the toast carries **Yes** and **No** buttons, so you can answer
+When a session finishes, its hero *returns from the quest* ("Fitch returns from the quest", with the ticket below).
+When it hits a permission prompt, its hero *calls for aid*, and for a simple yes/no request the toast carries **Yes** and **No** buttons, so you can answer
 without switching tabs.
 
 ## Add your own menu items

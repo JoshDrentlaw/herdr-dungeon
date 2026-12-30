@@ -15,6 +15,7 @@ node local-check.mjs | tail -1
 node temple-check.mjs | tail -1
 node held-check.mjs | tail -1
 node spellbook-check.mjs | tail -1
+node toast-check.mjs | tail -1
 node panel-check.mjs | tail -1
 node edit-check.mjs | tail -1
 bash spell-check.sh

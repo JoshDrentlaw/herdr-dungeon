@@ -99,7 +99,7 @@ untracked files in its checkout) and SPELLBOOK (skills cast and subagents summon
   charred stick; rations go full, half-eaten, empty. Only a row on its last item speaks up, in red:
   *guttering* / *down to hardtack*, then *torches out* / *rations gone*. Hover shows the exact percent.
   With the sidebar folded to a rail, the Treasury is one icon and a count per supply.
-- **Toasts** are game events: a finished session *returns from the quest*, a permission prompt *calls
+- **Toasts** are game events led by the hero's name, with its quest (else its space) below: a finished session *returns from the quest*, a permission prompt *calls
   for aid*, and a simple yes/no prompt gets **Yes** / **No** buttons that answer it in place.
 - **New sessions open their character sheet** in the side panel.
 - Layout options (Settings > Look): pane gaps, sidebar button (fold to rail / hide), space marks (color /
